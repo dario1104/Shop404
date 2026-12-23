@@ -1,0 +1,16 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<Context>
+    <!-- Copiare in CATALINA_BASE/conf/Catalina/localhost/shop404-product-catalog.xml e sostituire i segnaposto. -->
+    <Resource name="jdbc/shop404Catalog" auth="Container"
+              type="javax.sql.DataSource"
+              factory="org.apache.tomcat.jdbc.pool.DataSourceFactory"
+              driverClassName="com.mysql.cj.jdbc.Driver"
+              url="jdbc:mysql://localhost:3306/shop404_product_catalog?connectionTimeZone=Europe/Rome&amp;characterEncoding=UTF-8"
+              username="shop404_catalog_app" password="INSERIRE_LOCALE"
+              maxActive="10" maxIdle="6" maxWait="1000"
+              testOnBorrow="true" validationQuery="SELECT 1" />
+    <Environment name="adminUsername" value="INSERIRE_LOCALE"
+                  type="java.lang.String" override="false" />
+    <Environment name="adminPassword" value="INSERIRE_LOCALE"
+                  type="java.lang.String" override="false" />
+</Context>

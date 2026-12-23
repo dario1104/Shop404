@@ -1,0 +1,33 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="prodotti">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="prodotto" minOccurs="0" maxOccurs="unbounded">
+          <xs:complexType><xs:sequence>
+            <xs:element name="id">
+              <xs:simpleType><xs:restriction base="xs:integer"><xs:minInclusive value="1"/></xs:restriction></xs:simpleType>
+            </xs:element>
+            <xs:element name="nome" type="xs:string"/>
+            <xs:element name="descrizione" type="xs:string"/>
+            <xs:element name="descrizioneEstesa" type="xs:string"/>
+            <xs:element name="prezzo" type="xs:decimal"/>
+            <xs:element name="marca" type="xs:string"/>
+            <xs:element name="immagine" type="xs:string"/>
+            <xs:element name="disponibilita" type="xs:string"/>
+          </xs:sequence></xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="categoria" use="required">
+        <xs:simpleType>
+          <xs:restriction base="xs:string">
+            <xs:enumeration value="elettronica"/>
+            <xs:enumeration value="libri"/>
+            <xs:enumeration value="abbigliamento"/>
+            <xs:enumeration value="casa"/>
+            <xs:enumeration value="sport"/>
+          </xs:restriction></xs:simpleType>
+      </xs:attribute>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="catalog-api-base-url" content="api/catalog">
+  <meta name="catalog-image-base-url" content="http://127.0.0.1:8081/shop404-product-catalog/images">
+  <title>Shop404 - Catalogo</title>
+  <link rel="icon" type="image/svg+xml" href="/immagini/favicon.svg">
+  <link rel="stylesheet" href="css/style.css?v=20261223-3">
+</head>
+<body>
+
+  <header class="site-header">
+    <a href="index.html" class="logo">
+      <img src="/immagini/logo.svg" alt="Shop404">
+    </a>
+    <h1 class="site-title">Not found? <span class="titolo-accento">Found here</span></h1>
+    <a href="carrello.html" class="carrello-link">
+      <img src="/immagini/carrello.svg" alt="Carrello" class="icona-carrello">
+      <span id="contatore-carrello" class="contatore-carrello">0</span>
+    </a>
+    <a href="ordini.html" class="catalogo-link">I miei ordini</a>
+  </header>
+
+  <section class="controlli">
+    <div class="barra-filtri">
+      <button type="button" id="apri-categorie" class="pulsante-menu-categorie" aria-controls="sidebar-categorie" aria-expanded="false" aria-label="Apri categorie">
+        <span class="icona-menu" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span id="categoria-selezionata">Tutte le categorie</span>
+      </button>
+      <div class="barra-ricerca">
+        <input type="search" id="ricerca" class="campo-ricerca" placeholder="Cerca per nome, marca o descrizione..." aria-label="Cerca prodotti per nome, marca o descrizione">
+        <span class="separatore-ricerca" aria-hidden="true"></span>
+        <select id="ordinamento" class="selettore-ordine" aria-label="Ordina per">
+          <option value="predefinito">Predefinito</option>
+          <option value="nome-asc">Nome (A-Z)</option>
+          <option value="nome-desc">Nome (Z-A)</option>
+          <option value="prezzo-asc">Prezzo crescente</option>
+          <option value="prezzo-desc">Prezzo decrescente</option>
+        </select>
+        <button type="button" id="azzera-filtri" class="pulsante-azzera">Azzera filtri</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="sfondo-categorie" class="sfondo-categorie" aria-hidden="true"></div>
+
+  <div class="contenitore">
+
+    <aside id="sidebar-categorie" class="sidebar-categorie" aria-label="Categorie prodotti" aria-hidden="true" inert>
+      <button type="button" id="chiudi-categorie" class="chiudi-categorie" aria-label="Chiudi categorie">&times;</button>
+      <p class="sidebar-soprattitolo">Esplora il catalogo</p>
+      <h2>Categorie</h2>
+      <nav aria-label="Categorie prodotti">
+        <button type="button" class="categoria-link attiva" value="" aria-current="true">Tutte le categorie</button>
+      </nav>
+    </aside>
+
+    <main>
+
+      <p id="notifica-carrello" class="notifica-carrello" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+      <p id="stato" class="stato" aria-live="polite">Caricamento catalogo...</p>
+
+      <div id="elenco-prodotti" class="griglia-prodotti"></div>
+
+    </main>
+
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-contenuto">
+      <div>
+        <img src="/immagini/logo.svg" alt="Shop404" class="footer-logo">
+        <p class="footer-frase">Not found? Found here.</p>
+        <p class="footer-testo">Oggetti scelti con cura per chi cerca qualcosa che non si trova altrove.</p>
+      </div>
+      <div>
+        <h2 class="footer-titolo">Collegamenti</h2>
+        <ul class="footer-lista">
+          <li><a href="index.html">Catalogo</a></li>
+          <li><a href="carrello.html">Carrello</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="footer-titolo">Contatti</h2>
+        <ul class="footer-lista">
+          <li>info@shop404.invalid</li>
+          <li>+39 XX XXX XXXX</li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-basso">
+      <p>&copy; 2026 Shop404. Tutti i diritti riservati.</p>
+    </div>
+  </footer>
+
+  <div id="modale-prodotto" class="modale">
+    <div class="modale-sfondo"></div>
+    <div class="modale-finestra" role="dialog" aria-modal="true" aria-labelledby="modale-titolo">
+      <button type="button" id="chiudi-modale" class="modale-chiudi" aria-label="Chiudi">&times;</button>
+      <div id="contenuto-modale" class="modale-contenuto"></div>
+    </div>
+  </div>
+
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="js/prodotti.js?v=20261223-1"></script>
+</body>
+</html>
