@@ -1,6 +1,6 @@
 # Shop404
 
-The original repository contents are under `frontend/`. The backend services are:
+This repository contains the backend services:
 
 - `shop404-cart-orders/` — Spring Boot cart and orders service.
 - `shop404-product-catalog/` — Jakarta EE product catalog service.
