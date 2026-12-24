@@ -10,7 +10,6 @@ import com.shop404.cartorders.exception.NotFoundException;
 import com.shop404.cartorders.repository.CartRepository;
 import com.shop404.cartorders.repository.UserRepository;
 import com.shop404.cartorders.service.ProductCatalogClient;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -28,7 +27,7 @@ class CartServiceImplTest {
                 """);
 
         assertThrows(IllegalArgumentException.class,
-                () -> service.addItem(UUID.randomUUID(), new AddCartItemRequest(42L, 1)));
+                () -> service.addItem(new AddCartItemRequest(42L, 1)));
 
         verify(catalog).getProductXml(42L);
         verifyNoInteractions(carts, users);
@@ -39,7 +38,7 @@ class CartServiceImplTest {
         when(catalog.getProductXml(42L)).thenThrow(new NotFoundException("Prodotto non trovato"));
 
         assertThrows(NotFoundException.class,
-                () -> service.addItem(UUID.randomUUID(), new AddCartItemRequest(42L, 1)));
+                () -> service.addItem(new AddCartItemRequest(42L, 1)));
 
         verifyNoInteractions(carts, users);
     }
