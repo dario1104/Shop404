@@ -3,12 +3,11 @@ package com.shop404.cartorders.service;
 import com.shop404.cartorders.dto.response.CartResponse;
 import com.shop404.cartorders.dto.request.AddCartItemRequest;
 import com.shop404.cartorders.dto.request.UpdateCartItemRequest;
-import java.util.UUID;
 
-/** Cart use-case contract. */
+/** Cart use-case contract for the single shared Shop404 cart. */
 public interface CartService {
-    CartResponse getActiveCart(UUID anonymousKey);
-    CartResponse addItem(UUID anonymousKey, AddCartItemRequest request);
-    CartResponse updateItem(UUID anonymousKey, long productId, UpdateCartItemRequest request);
-    UUID removeItem(UUID anonymousKey, long productId);
+    CartResponse getActiveCart();
+    CartResponse addItem(AddCartItemRequest request);
+    CartResponse updateItem(long productId, UpdateCartItemRequest request);
+    void removeItem(long productId);
 }
