@@ -440,7 +440,7 @@ Questa sezione approfondisce il contenuto interno delle classi che implementano 
 
 ### File database, interfaccia e amministrazione: contenuti precisi
 
-- **Spring `schema.sql`** definisce cinque tabelle. `users` è il proprietario logico; `carts` lega l'utente a `anonymous_key` e stato; `cart_items` usa vincolo unico `(cart_id, product_id)` e check su prezzo/quantità; `orders` registra totale, stato, chiave anonima e data; `order_items` conserva lo snapshot e il `line_total`. FK e `ON DELETE CASCADE` sono solo interne a questo schema.
+- **Spring `schema.sql`** definisce cinque tabelle. `users` è il proprietario logico; `carts` lega l'utente allo stato del carrello; `cart_items` usa vincolo unico `(cart_id, product_id)` e check su prezzo/quantità; `orders` registra totale, stato e data; `order_items` conserva lo snapshot e il `line_total`. FK e `ON DELETE CASCADE` sono solo interne a questo schema. Per aggiornare un database preesistente è disponibile `database/migrations/2026-12-24-remove-anonymous-cart.sql`.
 - **Catalogo `schema.sql`** crea `categories` e `products`; la FK `category_id`, unicità nome prodotto per categoria, check prezzo/stock e timestamp proteggono la coerenza dei dati.
 - **Catalogo `seed.sql`** aggiunge i prodotti demo nelle categorie iniziali, con campi descrittivi, prezzo, brand, percorso immagine e stock. Il servizio Jakarta converte i riferimenti seed `immagini/...` nell'URL relativo `/images/...`; il frontend lo completa con la base URL Jakarta.
 - **`WEB-INF/web.xml`** dichiara il riferimento al datasource JNDI, associa `AdminAuthFilter` a `/admin/*` e inoltra errori HTTP selezionati a `error.jsp`.
@@ -530,7 +530,7 @@ Perciò, quando si parla di “ogni file”, i file con comportamento del proget
 - **WebClient:** client HTTP Spring usato per chiamare il catalogo; permette ai due processi di restare indipendenti e impedisce l'accesso diretto al DB remoto.
 - **JNDI / DataSource:** meccanismo con cui Tomcat fornisce al catalogo il pool di connessioni e i valori di configurazione senza inserirli nel codice.
 - **Soft delete / disattivazione logica:** il record resta nel DB e `active=false` lo nasconde al pubblico. È distinto da stock zero, che significa soltanto “esaurito”.
-- **Cookie anonimo:** UUID casuale associato al browser per riconoscere il carrello; non rappresenta una sessione cliente né un'identità autenticata.
+- **Carrello unico:** in questa versione tutti i visitatori utilizzano il carrello persistente dell'utente logico `id=1`; non c'è identificazione del visitatore tramite cookie.
 - **XML / XSD:** XML è la rappresentazione dei dati scambiati; XSD definisce la forma ammessa per alcune risposte e aiuta a rilevare incompatibilità tra backend e UI.
 - **Transazione:** unità atomica del checkout: o vengono salvati ordine/righe e aggiornato il carrello, o il DB Spring effettua rollback. La chiamata HTTP al catalogo è un servizio separato e non condivide una transazione DB.
 - **WAR / JAR:** il catalogo è un WAR caricato da Tomcat; Spring è un JAR avviabile autonomamente.
