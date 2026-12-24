@@ -14,15 +14,13 @@ $(document).ready(function () {
       })
       .fail(function (xhr) {
         var messaggio = $(xhr.responseXML).find('messaggio').first().text() || 'Impossibile completare l’ordine. Riprova.';
-        if (xhr.status === 400 && /non disponibili/i.test(messaggio)) {
-          pulsante.text('Concludi ordine');
-          stato.addClass('checkout-messaggio-errore').text(messaggio);
-          window.alert(messaggio);
-          caricaCarrello();
-          return;
-        }
         pulsante.prop('disabled', false).text('Concludi ordine');
         stato.addClass('checkout-messaggio-errore').text(messaggio);
+        window.alert(messaggio);
+        if (xhr.status === 400) {
+          pulsante.prop('disabled', true);
+          caricaCarrello();
+        }
       });
   });
 });
