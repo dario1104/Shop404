@@ -57,6 +57,7 @@ public class CartServiceImpl implements CartService {
         if (req == null || req.productId() == null || req.productId() < 1 || req.quantity() == null || req.quantity() < 1)
             throw new IllegalArgumentException("Prodotto e quantità positiva obbligatori");
         Product product = parseProduct(catalog.getProductXml(req.productId()), req.productId());
+        if (!product.available()) throw new IllegalArgumentException("Prodotto non disponibile: non è stato aggiunto al carrello");
         Cart cart = activeCart(key);
         CartItem item = cart.getItems().stream().filter(i -> i.getProductId().equals(req.productId())).findFirst().orElse(null);
         if (item == null) cart.addItem(new CartItem(product.id(), product.name(), product.price(), product.image(), req.quantity()));

@@ -2,16 +2,17 @@ var prodottiCorrenti = [];
 var versioneRichiestaCatalogo = 0;
 var catalogApiBaseUrl = $('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog';
 var apiBaseUrl = catalogApiBaseUrl.replace(/\/catalog\/?$/, '');
-var catalogImageBaseUrl = $('meta[name="catalog-image-base-url"]').attr('content') || 'http://127.0.0.1:8081/shop404-product-catalog/images';
+var catalogImageBaseUrl = $('meta[name="catalog-image-base-url"]').attr('content')
+  || window.location.protocol + '//' + window.location.hostname + ':8081/shop404-product-catalog/images';
 var cartApiBaseUrl = apiBaseUrl + '/cart';
 var timerNotificaCarrello;
 function immagineUrl(value) {
   if (!value) return value;
-  var prefix = value.indexOf('/api/catalog/images/') === 0 ? '/api/catalog/images/'
-    : value.indexOf('/images/') === 0 ? '/images/'
-    : value.indexOf('immagini/') === 0 ? 'immagini/' : null;
-  if (!prefix) return value;
-  return catalogImageBaseUrl.replace(/\/$/, '') + '/' + encodeURIComponent(value.substring(prefix.length));
+  var imageName = value.match(/^\/?(?:api\/catalog\/)?images\/([^/?#]+)$/)
+    || value.match(/^\/shop404-product-catalog\/images\/([^/?#]+)$/)
+    || value.match(/^\/?immagini\/([^/?#]+)$/);
+  if (!imageName) return value;
+  return catalogImageBaseUrl.replace(/\/$/, '') + '/' + encodeURIComponent(imageName[1]);
 }
 
 $(document).ready(function () {
@@ -337,9 +338,10 @@ function creaCard(prodotto) {
   $('<button>')
     .attr('type', 'button')
     .addClass('pulsante')
+    .addClass('pulsante-aggiungi-carrello')
     .text('Aggiungi al carrello')
     .on('click', function () {
-      aggiungiAlCarrello(prodotto);
+      aggiungiAlCarrello(prodotto, $(this));
     })
     .appendTo(azioni);
 
@@ -374,9 +376,10 @@ function apriModale(prodotto) {
   $('<button>')
     .attr('type', 'button')
     .addClass('pulsante')
+    .addClass('pulsante-aggiungi-carrello')
     .text('Aggiungi al carrello')
     .on('click', function () {
-      aggiungiAlCarrello(prodotto);
+      aggiungiAlCarrello(prodotto, $(this));
       chiudiModale();
     })
     .appendTo(contenuto);
@@ -391,7 +394,12 @@ function chiudiModale() {
   $('#contenuto-modale').empty();
 }
 
-function aggiungiAlCarrello(prodotto) {
+function aggiungiAlCarrello(prodotto, pulsante) {
+  if (prodotto.disponibilita !== 'Disponibile') {
+    mostraNotificaCarrello('Prodotto non disponibile: non è stato aggiunto al carrello.', true);
+    return;
+  }
+  if (pulsante) pulsante.prop('disabled', true);
   $.ajax({
     url: cartApiBaseUrl + '/items',
     method: 'POST',
@@ -404,7 +412,18 @@ function aggiungiAlCarrello(prodotto) {
     mostraNotificaCarrello('Aggiunto al carrello: ' + prodotto.nome + '.', false);
   }).fail(function (xhr) {
     var messaggio = $(xhr.responseXML).find('messaggio').first().text();
+    if (xhr.status === 400 || xhr.status === 404) {
+      prodotto.disponibilita = 'Esaurito';
+      var card = pulsante ? pulsante.closest('.card-corpo') : $();
+      card.find('.card-disponibilita').text('Esaurito');
+      card.find('.pulsante-aggiungi-carrello').prop('disabled', true);
+      $('#contenuto-modale .modale-disponibilita').text('Disponibilità: Esaurito');
+      $('#contenuto-modale .pulsante-aggiungi-carrello').prop('disabled', true);
+      messaggio = 'Prodotto non più disponibile: non è stato aggiunto al carrello.';
+    }
     mostraNotificaCarrello(messaggio || 'Impossibile aggiungere il prodotto al carrello. Riprova tra poco.', true);
+  }).always(function () {
+    if (pulsante && prodotto.disponibilita === 'Disponibile') pulsante.prop('disabled', false);
   });
 }
 
