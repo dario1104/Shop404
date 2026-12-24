@@ -188,7 +188,7 @@ JAXB si occupa dell'escaping XML dei valori testuali. `static/xml/prodotti.xsd` 
 
 ### Database Spring: `shop404_cart_orders`
 
-Lo schema è in `shop404-cart-orders/src/main/resources/schema.sql`; carrelli e ordini vengono creati dalle API e non richiedono dati iniziali.
+Lo schema è in `shop404-cart-orders/src/main/resources/schema.sql`; lo script inizializza l'utente logico `id=1` e il suo primo carrello attivo. Gli ordini vengono creati dal checkout.
 
 - `users`: utente logico provvisorio con `id=1`, senza email/password cliente.
 - `carts`: proprietario logico (`user_id`), stato e timestamp. È previsto un solo carrello attivo per l'utente logico unico.
