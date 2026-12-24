@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="catalog-api-base-url" content="api/catalog">
+  <title>Shop404 - Storico ordini</title>
+  <link rel="icon" type="image/svg+xml" href="/immagini/favicon.svg">
+  <link rel="stylesheet" href="css/style.css?v=20261223-4">
+</head>
+<body>
+  <header class="site-header">
+    <a href="index.html" class="logo" aria-label="Shop404, torna al catalogo">
+      <img src="/immagini/logo.svg" alt="Shop404">
+    </a>
+    <h1 class="site-title">I miei ordini</h1>
+    <a href="carrello.html" class="carrello-link" aria-label="Vai al carrello">
+      <img src="/immagini/carrello.svg" alt="Carrello" class="icona-carrello">
+      <span id="contatore-carrello" class="contatore-carrello">0</span>
+    </a>
+    <a href="index.html" class="catalogo-link"><span aria-hidden="true">←</span> Torna al catalogo</a>
+  </header>
+
+  <main class="contenitore ordini-pagina">
+    <div class="ordini-intestazione">
+      <div>
+        <p class="ordini-soprattitolo">Area personale</p>
+        <h2>Storico ordini</h2>
+        <p class="ordini-descrizione">Consulta i tuoi acquisti e aggiungi di nuovo al carrello i prodotti che preferisci.</p>
+      </div>
+    </div>
+
+    <p id="stato-ordini" class="stato ordini-stato" role="status" aria-live="polite">Caricamento dello storico ordini...</p>
+    <div id="elenco-ordini" class="elenco-ordini"></div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-contenuto">
+      <div>
+        <img src="/immagini/logo.svg" alt="Shop404" class="footer-logo">
+        <p class="footer-frase">Not found? Found here.</p>
+        <p class="footer-testo">Oggetti scelti con cura per chi cerca qualcosa che non si trova altrove.</p>
+      </div>
+      <div>
+        <h2 class="footer-titolo">Collegamenti</h2>
+        <ul class="footer-lista">
+          <li><a href="index.html">Catalogo</a></li>
+          <li><a href="carrello.html">Carrello</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="footer-titolo">Contatti</h2>
+        <ul class="footer-lista">
+          <li>info@shop404.invalid</li>
+          <li>+39 XX XXX XXXX</li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-basso">
+      <p>&copy; 2026 Shop404. Tutti i diritti riservati.</p>
+    </div>
+  </footer>
+
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="js/ordini.js?v=20261224-1826"></script>
+</body>
+</html>

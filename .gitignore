@@ -1,0 +1,23 @@
+# Directory di build e dipendenze
+target/
+*.war
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# Directory locali e servizi
+.local/
+.idea/
+.verification/
+.proxyai/
+
+# Log e temporanei
+*.log
+*.tmp
+.tmp/
+
+# File di sistema
+.DS_Store
+Thumbs.db
+
+# Node/etc
+node_modules/

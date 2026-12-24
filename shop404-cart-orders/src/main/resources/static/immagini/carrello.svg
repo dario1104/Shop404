@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
+  <title id="title">Carrello</title>
+  <desc id="desc">Icona carrello della spesa nel colore oro del logo Shop404.</desc>
+  <g fill="none" stroke="#C69B62" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7 11h7l5.6 28.2a5 5 0 0 0 4.9 4h24.1a5 5 0 0 0 4.8-3.7L58 22H17"/>
+    <path d="M23 30h29M25 37h25M30 23l2 17M42 23l-1 17" stroke-width="2.5"/>
+    <circle cx="27" cy="52" r="3.2" fill="#C69B62" stroke="none"/>
+    <circle cx="48" cy="52" r="3.2" fill="#C69B62" stroke="none"/>
+  </g>
+</svg>
