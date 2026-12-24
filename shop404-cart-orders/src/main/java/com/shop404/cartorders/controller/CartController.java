@@ -5,26 +5,14 @@ import com.shop404.cartorders.dto.request.UpdateCartItemRequest;
 import com.shop404.cartorders.dto.response.CartResponse;
 import com.shop404.cartorders.service.CartService;
 import com.shop404.cartorders.service.CartXmlService;
-import jakarta.servlet.http.HttpServletRequest;
-import java.util.UUID;
-import org.springframework.http.HttpHeaders;
+import com.shop404.cartorders.xml.JaxbXmlCodec;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.CookieValue;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/cart")
-@CrossOrigin(origins = "${shop404.frontend.origin:http://localhost:8080}", allowCredentials = "true")
+@CrossOrigin(origins = "${shop404.frontend.origin:http://localhost:8080}")
 public class CartController {
     private final CartService cartService;
     private final CartXmlService cartXmlService;
@@ -35,50 +23,35 @@ public class CartController {
     }
 
     @GetMapping(produces = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<String> get(@CookieValue(value = "anonCartId", required = false) String cookie,
-                                      HttpServletRequest request) {
-        CartResponse cart = cartService.getActiveCart(readKey(cookie));
-        return xml(cartXmlService.toXml(cart), cart.anonymousKey(), request);
+    public ResponseEntity<String> get() {
+        CartResponse cart = cartService.getActiveCart();
+        return xml(cartXmlService.toXml(cart));
     }
 
-    @PostMapping(value = "/items", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<String> add(@CookieValue(value = "anonCartId", required = false) String cookie,
-                                      @RequestBody AddCartItemRequest body, HttpServletRequest request) {
-        CartResponse cart = cartService.addItem(readKey(cookie), body);
-        return xml(cartXmlService.toXml(cart), cart.anonymousKey(), request);
+    @PostMapping(value = "/items", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_XML_VALUE)
+    public ResponseEntity<String> add(@RequestBody AddCartItemRequest body) {
+        CartResponse cart = cartService.addItem(body);
+        return xml(cartXmlService.toXml(cart));
     }
 
-    @PutMapping(value = "/items/{productId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<String> update(@CookieValue(value = "anonCartId", required = false) String cookie,
-                                         @PathVariable long productId, @RequestBody UpdateCartItemRequest body,
-                                         HttpServletRequest request) {
-        CartResponse cart = cartService.updateItem(readKey(cookie), productId, body);
-        return xml(cartXmlService.toXml(cart), cart.anonymousKey(), request);
+    @PutMapping(value = "/items/{productId}", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_XML_VALUE)
+    public ResponseEntity<String> update(@PathVariable long productId,
+                                         @RequestBody UpdateCartItemRequest body) {
+        CartResponse cart = cartService.updateItem(productId, body);
+        return xml(cartXmlService.toXml(cart));
     }
 
     @DeleteMapping("/items/{productId}")
-    public ResponseEntity<Void> remove(@CookieValue(value = "anonCartId", required = false) String cookie,
-                                       @PathVariable long productId, HttpServletRequest request) {
-        UUID key = cartService.removeItem(readKey(cookie), productId);
-        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie(key, request).toString()).build();
+    public ResponseEntity<Void> remove(@PathVariable long productId) {
+        cartService.removeItem(productId);
+        return ResponseEntity.noContent().build();
     }
 
-    private UUID readKey(String value) {
-        if (value == null || value.isBlank()) return UUID.randomUUID();
-        try {
-            return UUID.fromString(value);
-        } catch (IllegalArgumentException ex) {
-            throw new IllegalArgumentException("Cookie anonCartId non valido");
-        }
-    }
-
-    private ResponseCookie cookie(UUID key, HttpServletRequest request) {
-        return ResponseCookie.from("anonCartId", key.toString())
-                .httpOnly(true).sameSite("Lax").path("/").secure(request.isSecure()).build();
-    }
-
-    private ResponseEntity<String> xml(String body, UUID key, HttpServletRequest request) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_XML)
-                .header(HttpHeaders.SET_COOKIE, cookie(key, request).toString()).body(body);
+    private ResponseEntity<String> xml(String body) {
+        return ResponseEntity.ok()
+                .contentType(JaxbXmlCodec.APPLICATION_XML_UTF8)
+                .body(body);
     }
 }
