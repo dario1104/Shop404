@@ -4,7 +4,7 @@ $(document).ready(function () {
     var stato = $('#checkout-messaggio').removeClass('checkout-messaggio-errore')
       .text('Stiamo registrando il tuo ordine.')
       .prop('hidden', false);
-    var apiBaseUrl = ($('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog').replace(/\\/catalog\\/?$/, '');
+    var apiBaseUrl = ($('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog').replace(/\/catalog\/?$/, '');
     $.ajax({ url: apiBaseUrl + '/checkout', method: 'POST', dataType: 'xml' })
       .done(function (xml) {
         var ordine = new XMLSerializer().serializeToString(xml);
