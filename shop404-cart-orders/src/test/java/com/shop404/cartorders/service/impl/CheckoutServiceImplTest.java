@@ -22,7 +22,6 @@ import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class CheckoutServiceImplTest {
@@ -31,14 +30,14 @@ class CheckoutServiceImplTest {
     private final UserRepository users = mock(UserRepository.class);
     private final ProductCatalogClient catalog = mock(ProductCatalogClient.class);
     private final CheckoutServiceImpl service = new CheckoutServiceImpl(carts, orders, users, catalog);
-    private final UUID cartKey = UUID.randomUUID();
-    private final Cart cart = new Cart(cartKey, mock(User.class));
+    private final User user = mock(User.class);
+    private final Cart cart = new Cart(user);
 
     @Test
     void reservesEachPurchasedQuantityBeforeCreatingOrder() throws Exception {
         cart.addItem(new CartItem(42, "Lampada", new BigDecimal("10.00"), "/images/lampada.jpg", 3));
-        when(carts.findActiveByKeyForCheckout(cartKey)).thenReturn(Optional.of(cart));
-        when(users.getReferenceById(1L)).thenReturn(cartUser());
+        when(carts.findActiveByUserIdForCheckout(1L)).thenReturn(Optional.of(cart));
+        when(users.getReferenceById(1L)).thenReturn(user);
         when(catalog.getProductXml(42L)).thenReturn(availableProductXml(42));
         doAnswer(invocation -> invocation.getArgument(0)).when(carts).save(any(Cart.class));
         when(orders.save(any(Order.class))).thenAnswer(invocation -> {
@@ -49,10 +48,11 @@ class CheckoutServiceImplTest {
             return order;
         });
 
-        var result = service.checkout(cartKey, UUID.randomUUID());
+        var result = service.checkout();
 
         verify(catalog).reserveStock(List.of(new StockReservation(42, 3)));
         verify(orders).save(any(Order.class));
+        verify(carts).save(any(Cart.class));
         assertEquals(1, result.items().size());
         assertEquals(3, result.items().get(0).quantity());
     }
@@ -60,19 +60,15 @@ class CheckoutServiceImplTest {
     @Test
     void doesNotCreateOrderWhenInventoryCannotReserveTheRequestedQuantity() {
         cart.addItem(new CartItem(42, "Lampada", new BigDecimal("10.00"), "/images/lampada.jpg", 3));
-        when(carts.findActiveByKeyForCheckout(cartKey)).thenReturn(Optional.of(cart));
+        when(carts.findActiveByUserIdForCheckout(1L)).thenReturn(Optional.of(cart));
         when(catalog.getProductXml(42L)).thenReturn(availableProductXml(42));
         org.mockito.Mockito.doThrow(new IllegalArgumentException("stock insufficiente"))
                 .when(catalog).reserveStock(List.of(new StockReservation(42, 3)));
 
-        assertThrows(IllegalArgumentException.class, () -> service.checkout(cartKey, UUID.randomUUID()));
+        assertThrows(IllegalArgumentException.class, () -> service.checkout());
 
         verify(catalog).reserveStock(List.of(new StockReservation(42, 3)));
         verify(orders, never()).save(any(Order.class));
-    }
-
-    private static User cartUser() {
-        return mock(User.class);
     }
 
     private static String availableProductXml(long id) {
