@@ -405,8 +405,7 @@ function aggiungiAlCarrello(prodotto, pulsante) {
     method: 'POST',
     contentType: 'application/json',
     dataType: 'xml',
-    xhrFields: { withCredentials: true },
-    data: JSON.stringify({ productId: Number(prodotto.id), quantity: 1 })
+        data: JSON.stringify({ productId: Number(prodotto.id), quantity: 1 })
   }).done(function () {
     aggiornaContatoreCarrello();
     window.alert('Aggiunto al carrello: ' + prodotto.nome + '.');
@@ -442,7 +441,7 @@ function mostraNotificaCarrello(messaggio, errore) {
 }
 
 function aggiornaContatoreCarrello() {
-  $.ajax({ url: cartApiBaseUrl, dataType: 'xml', xhrFields: { withCredentials: true } }).done(function (xml) {
+  $.ajax({ url: cartApiBaseUrl, dataType: 'xml',  }).done(function (xml) {
     var totaleArticoli = 0;
 
     $(xml).find('carrello > elemento').each(function () {
