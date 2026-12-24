@@ -6,7 +6,6 @@ import com.shop404.cartorders.dto.request.StockReservation;
 import com.shop404.cartorders.entity.Cart;
 import com.shop404.cartorders.entity.CartItem;
 import com.shop404.cartorders.entity.Order;
-import com.shop404.cartorders.entity.OrderItem;
 import com.shop404.cartorders.entity.User;
 import com.shop404.cartorders.exception.CatalogUnavailableException;
 import com.shop404.cartorders.exception.NotFoundException;
@@ -17,9 +16,9 @@ import com.shop404.cartorders.service.CheckoutService;
 import com.shop404.cartorders.service.ProductCatalogClient;
 import com.shop404.cartorders.xml.CatalogProductXml;
 import com.shop404.cartorders.xml.CatalogProductXmlReader;
+import jakarta.xml.bind.JAXBException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,9 +39,10 @@ public class CheckoutServiceImpl implements CheckoutService {
     }
 
     @Transactional
-    @Override public OrderResponse checkout(UUID key, UUID nextKey) {
-        if (key == null || nextKey == null || key.equals(nextKey)) throw new IllegalArgumentException("Identificativo carrello non valido");
-        Cart cart = carts.findActiveByKeyForCheckout(key).orElseThrow(() -> new NotFoundException("Carrello non trovato"));
+    @Override
+    public OrderResponse checkout() {
+        Cart cart = carts.findActiveByUserIdForCheckout(SINGLE_USER_ID)
+                .orElseThrow(() -> new NotFoundException("Carrello non trovato"));
         if (cart.getItems().isEmpty()) throw new IllegalArgumentException("Il carrello è vuoto");
 
         var unavailable = new ArrayList<Long>();
@@ -69,16 +69,16 @@ public class CheckoutServiceImpl implements CheckoutService {
         BigDecimal total = cart.getItems().stream()
                 .map(item -> item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        Order order = new Order(key, total, user);
+        Order order = new Order(total, user);
         for (CartItem item : cart.getItems()) {
-            order.addItem(new OrderItem(item.getProductId(), item.getProductName(), item.getUnitPrice(),
-                    item.getImage(), item.getQuantity()));
+            order.addItem(new com.shop404.cartorders.entity.OrderItem(item.getProductId(), item.getProductName(),
+                    item.getUnitPrice(), item.getImage(), item.getQuantity()));
         }
         Order saved = orders.save(order);
         cart.getItems().clear();
         cart.setStatus("CHECKED_OUT");
         carts.save(cart);
-        carts.save(new Cart(nextKey, user));
+        carts.save(new Cart(user));
         return map(saved);
     }
 
@@ -92,6 +92,8 @@ public class CheckoutServiceImpl implements CheckoutService {
             return new ProductSnapshot(required(product.getName()),
                     new BigDecimal(required(product.getPrice())),
                     required(product.getImage()), "Disponibile".equalsIgnoreCase(availability));
+        } catch (NotFoundException e) {
+            throw e;
         } catch (Exception e) {
             throw new CatalogUnavailableException("Risposta XML del catalogo non valida", e);
         }
@@ -105,9 +107,8 @@ public class CheckoutServiceImpl implements CheckoutService {
     private OrderResponse map(Order order) {
         var items = order.getItems().stream().map(item -> new OrderItemResponse(item.getProductId(),
                 item.getProductName(), item.getUnitPrice(), item.getImage(), item.getQuantity(), item.getLineTotal())).toList();
-        return new OrderResponse(order.getId(), order.getAnonymousKey(), order.getCreatedAt(), order.getStatus(),
-                order.getTotal(), items);
+        return new OrderResponse(order.getId(), order.getCreatedAt(), order.getStatus(), order.getTotal(), items);
     }
 
-    private record ProductSnapshot(String name, BigDecimal price, String image, boolean available) { }
+    private record ProductSnapshot(String name, BigDecimal price, String image, boolean available) {}
 }
