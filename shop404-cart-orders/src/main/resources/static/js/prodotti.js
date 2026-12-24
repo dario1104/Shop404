@@ -396,7 +396,7 @@ function chiudiModale() {
 
 function aggiungiAlCarrello(prodotto, pulsante) {
   if (prodotto.disponibilita !== 'Disponibile') {
-    mostraNotificaCarrello('Prodotto non disponibile: non è stato aggiunto al carrello.', true);
+    window.alert('Prodotto non disponibile: non è stato aggiunto al carrello.');
     return;
   }
   if (pulsante) pulsante.prop('disabled', true);
@@ -409,7 +409,7 @@ function aggiungiAlCarrello(prodotto, pulsante) {
     data: JSON.stringify({ productId: Number(prodotto.id), quantity: 1 })
   }).done(function () {
     aggiornaContatoreCarrello();
-    mostraNotificaCarrello('Aggiunto al carrello: ' + prodotto.nome + '.', false);
+    window.alert('Aggiunto al carrello: ' + prodotto.nome + '.');
   }).fail(function (xhr) {
     var messaggio = $(xhr.responseXML).find('messaggio').first().text();
     if (xhr.status === 400 || xhr.status === 404) {
@@ -421,7 +421,7 @@ function aggiungiAlCarrello(prodotto, pulsante) {
       $('#contenuto-modale .pulsante-aggiungi-carrello').prop('disabled', true);
       messaggio = 'Prodotto non più disponibile: non è stato aggiunto al carrello.';
     }
-    mostraNotificaCarrello(messaggio || 'Impossibile aggiungere il prodotto al carrello. Riprova tra poco.', true);
+    window.alert(messaggio || 'Impossibile aggiungere il prodotto al carrello. Riprova tra poco.');
   }).always(function () {
     if (pulsante && prodotto.disponibilita === 'Disponibile') pulsante.prop('disabled', false);
   });
