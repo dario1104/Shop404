@@ -25,6 +25,11 @@ CREATE TABLE IF NOT EXISTS carts (
     INDEX idx_carts_user_status (user_id, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Crea il carrello persistente unico al primo avvio.
+INSERT INTO carts (user_id, status)
+SELECT 1, 'ACTIVE'
+WHERE NOT EXISTS (SELECT 1 FROM carts WHERE user_id = 1 AND status = 'ACTIVE');
+
 CREATE TABLE IF NOT EXISTS cart_items (
     id BIGINT NOT NULL AUTO_INCREMENT,
     cart_id BIGINT NOT NULL,
