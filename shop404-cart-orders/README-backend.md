@@ -23,7 +23,7 @@ Non è previsto login cliente né registrazione. Per questa versione esiste un s
 - `spring.jpa.hibernate.ddl-auto=validate`, `spring.sql.init.mode=always`: all'avvio esegue `schema.sql` e verifica che lo schema MySQL corrisponda alle entity.
 - `shop404.frontend.origin=http://localhost:8080`: origine ammessa per CORS. Non sono richieste credenziali cross-origin per il carrello.
 
-Per un'altra installazione MySQL: eseguire `database/mysql-admin-setup.sql` come amministratore (sostituendo la password segnaposto), poi `src/main/resources/schema.sql`.
+Per un'altra installazione MySQL: eseguire `database/mysql-admin-setup.sql` come amministratore (sostituendo la password segnaposto), poi `src/main/resources/schema.sql`. Per un database creato con la precedente versione anonima, fare prima un backup ed eseguire una sola volta `database/migrations/2026-12-24-remove-anonymous-cart.sql`; lo script consolida i carrelli attivi dell'utente logico 1 e rimuove le colonne e gli indici UUID.
 
 ## API
 
