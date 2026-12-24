@@ -1,6 +1,7 @@
 package com.shop404.catalog.dao;
 
 import com.shop404.catalog.model.Product;
+import com.shop404.catalog.model.StockReservation;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
@@ -64,6 +65,30 @@ public class ProductDao {
     }
     public boolean setActive(long id, boolean active) throws SQLException {
         try (Connection c = Database.getConnection(); PreparedStatement s = c.prepareStatement("UPDATE products SET active=? WHERE id=?")) { s.setBoolean(1, active); s.setLong(2, id); return s.executeUpdate() == 1; }
+    }
+    public boolean reserveStock(List<StockReservation> reservations) throws SQLException {
+        List<StockReservation> ordered = reservations.stream()
+                .sorted(java.util.Comparator.comparingLong(StockReservation::productId)).toList();
+        try (Connection c = Database.getConnection()) {
+            c.setAutoCommit(false);
+            try (PreparedStatement s = c.prepareStatement(
+                    "UPDATE products SET stock_quantity=stock_quantity-? WHERE id=? AND active=TRUE AND stock_quantity>=?")) {
+                for (StockReservation reservation : ordered) {
+                    s.setInt(1, reservation.quantity());
+                    s.setLong(2, reservation.productId());
+                    s.setInt(3, reservation.quantity());
+                    if (s.executeUpdate() != 1) {
+                        c.rollback();
+                        return false;
+                    }
+                }
+                c.commit();
+                return true;
+            } catch (SQLException | RuntimeException e) {
+                try { c.rollback(); } catch (SQLException rollbackError) { e.addSuppressed(rollbackError); }
+                throw e;
+            }
+        }
     }
     private static void bind(PreparedStatement s, Product p, long categoryId) throws SQLException {
         s.setString(1, p.getName()); s.setString(2, p.getDescription()); s.setString(3, p.getExtendedDescription());

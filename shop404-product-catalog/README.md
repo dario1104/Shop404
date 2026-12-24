@@ -8,6 +8,7 @@ Servizio WAR per Tomcat 11 (Jakarta Servlet 6.1, JSP/JSTL, JDBC) che espone il c
 - `service` / `service.impl`: logica applicativa e serializzazione XML con JAXB; `xml`: DTO XML dedicati e codec JAXB, separati dai modelli e dal DAO; `dao`: accesso JDBC al datasource JNDI; `model`: Product, Category.
 - `filter.AdminAuthFilter`: protegge `/admin/*` verificando il flag `loggedIn` in sessione; `/admin/login` è escluso.
 - `config.AppConfig`: legge username e password admin da JNDI (`java:comp/env/adminUsername`, `java:comp/env/adminPassword`).
+- `controller.InventoryReservationServlet`: accetta dal servizio ordini prenotazioni XML firmate con il token interno condiviso.
 - `webapp/WEB-INF/views`: JSP della console admin (MVC); `webapp/css/admin.css`: stile responsive condiviso per login e gestione; `error/error.jsp`: pagina di errore per le route non-API.
 
 ## Database e configurazione
@@ -26,6 +27,7 @@ Tutte le risposte delle API sono `application/xml; charset=UTF-8`. Gli errori ha
 - `GET /api/products/random?category=elettronica[&limit=N]`: prodotti attivi con stock positivo della categoria, in ordine casuale. `category` è obbligatoria e non sensibile al maiuscolo; `limit` è facoltativo (assente o `0` = tutti i prodotti acquistabili). `400` per categoria/limite non validi, `503` per database non disponibile.
 - `GET /api/products.xml?categoria=elettronica`: alias compatibile con il client del primo rilascio (accetta anche `category` e `limit`).
 - `GET /api/products/{id}`: dettaglio di un prodotto attivo. I prodotti attivi con stock zero sono restituiti con `<disponibilita>Esaurito</disponibilita>`; i prodotti disattivati o inesistenti restituiscono `404`, gli id non numerici `400`.
+- `POST /api/inventory/reservations`: API interna del checkout (`application/xml`) con header `X-Shop404-Internal-Token` e body `<prenotazione><elemento><idProdotto>12</idProdotto><quantita>2</quantita></elemento></prenotazione>`. Scala in un'unica transazione tutte le quantità solo se ogni prodotto è attivo e ha stock sufficiente; altrimenti annulla tutte le modifiche e risponde `409`. Richiede `SHOP404_CATALOG_INTERNAL_TOKEN`; senza token configurato non esegue aggiornamenti (`503`).
 - `GET /health/db`: stato del datasource e numero prodotti.
 - `GET /images/{filename}`: immagini seed/UI incluse in `src/main/webapp/images/` e immagini caricate dagli admin; i file assenti o i nomi non validi restituiscono `404` XML.
 - Metodi non previsti sulle API restituiscono `405` XML; percorsi `/api/...` sconosciuti restituiscono `404` XML.
@@ -44,6 +46,6 @@ Le immagini iniziali del catalogo sono incluse nel WAR in `src/main/webapp/image
 
 - Build e test: `.\mvnw.cmd clean package` (JUnit 5, 3 test). Produce `target/shop404-product-catalog.war`.
 - Deploy: copiare il WAR in Tomcat 11 come `shop404-product-catalog.war` con il context XML esterno indicato sopra.
-- Avvio locale completo: dalla cartella `shop-product-catalog` eseguire `.\start-local.ps1` (aggiungere `-Build` per ricompilare entrambi i progetti). Lo script usa MySQL locale sulla porta 3307 con i due schemi separati, applica schema e seed UTF-8, copia `.local/context.xml` in Tomcat, avvia MySQL/Tomcat/Spring (se non già attivi) e verifica DB, API e proxy. Richiede `.local/context.xml`, `.local/local-secrets.properties` (credenziali root MySQL, ignorate da Git) e gli artefatti compilati.
+- Avvio locale completo: dalla cartella `shop404-product-catalog` eseguire `.\start-local.ps1` (aggiungere `-Build` per ricompilare entrambi i progetti). Lo script usa MySQL locale sulla porta 3307 con i due schemi separati, applica schema e seed UTF-8, copia `.local/context.xml` in Tomcat, avvia MySQL/Tomcat/Spring (se non già attivi) e verifica DB, API e proxy. Al primo avvio genera il token interno in `.local/local-secrets.properties` (ignorato da Git) e lo passa a entrambi i servizi. Richiede `.local/context.xml`, le credenziali root MySQL e gli artefatti compilati.
 
 Con lo stack locale attivo: UI Shop404 e API Spring su `http://127.0.0.1:8080/`; API catalogo e admin sono sotto `http://127.0.0.1:8081/shop404-product-catalog/` (per esempio `/api/categories` e `/admin/login`). Non c'è una pagina home pubblica custom alla radice del servizio Jakarta: la root del context non è una route applicativa e risponde 404.

@@ -5,8 +5,10 @@ import com.shop404.catalog.dao.ProductDao;
 import com.shop404.catalog.exception.CatalogException;
 import com.shop404.catalog.model.Category;
 import com.shop404.catalog.model.Product;
+import com.shop404.catalog.model.StockReservation;
 import com.shop404.catalog.service.ProductService;
 import java.sql.SQLException;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 
@@ -68,6 +70,19 @@ public class ProductServiceImpl implements ProductService {
         if (id <= 0) throw new IllegalArgumentException("Identificativo prodotto non valido");
         try { return products.setActive(id, active); }
         catch (SQLException e) { throw new CatalogException("Impossibile aggiornare la disponibilità del prodotto", e); }
+    }
+    @Override public boolean reserveStock(List<StockReservation> reservations) {
+        if (reservations == null || reservations.isEmpty())
+            throw new IllegalArgumentException("La prenotazione deve contenere almeno un prodotto");
+        var productIds = new HashSet<Long>();
+        for (StockReservation reservation : reservations) {
+            if (reservation == null || reservation.productId() <= 0 || reservation.quantity() <= 0)
+                throw new IllegalArgumentException("Prodotto e quantità richiesta non validi");
+            if (!productIds.add(reservation.productId()))
+                throw new IllegalArgumentException("Prodotti duplicati nella prenotazione");
+        }
+        try { return products.reserveStock(reservations); }
+        catch (SQLException e) { throw new CatalogException("Impossibile aggiornare le quantità del catalogo", e); }
     }
     private String normalizeCategory(String category) {
         if (category == null || category.isBlank()) return null;

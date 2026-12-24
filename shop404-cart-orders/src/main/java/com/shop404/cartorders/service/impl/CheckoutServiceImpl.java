@@ -2,6 +2,7 @@ package com.shop404.cartorders.service.impl;
 
 import com.shop404.cartorders.dto.response.OrderItemResponse;
 import com.shop404.cartorders.dto.response.OrderResponse;
+import com.shop404.cartorders.dto.request.StockReservation;
 import com.shop404.cartorders.entity.Cart;
 import com.shop404.cartorders.entity.CartItem;
 import com.shop404.cartorders.entity.Order;
@@ -41,7 +42,7 @@ public class CheckoutServiceImpl implements CheckoutService {
     @Transactional
     @Override public OrderResponse checkout(UUID key, UUID nextKey) {
         if (key == null || nextKey == null || key.equals(nextKey)) throw new IllegalArgumentException("Identificativo carrello non valido");
-        Cart cart = carts.findActiveByKey(key).orElseThrow(() -> new NotFoundException("Carrello non trovato"));
+        Cart cart = carts.findActiveByKeyForCheckout(key).orElseThrow(() -> new NotFoundException("Carrello non trovato"));
         if (cart.getItems().isEmpty()) throw new IllegalArgumentException("Il carrello è vuoto");
 
         var unavailable = new ArrayList<Long>();
@@ -59,6 +60,10 @@ public class CheckoutServiceImpl implements CheckoutService {
             throw new IllegalArgumentException("Checkout bloccato: prodotti non disponibili (" + ids
                     + "). Rimuovili dal carrello o riprova dopo la riattivazione.");
         }
+
+        catalog.reserveStock(cart.getItems().stream()
+                .map(item -> new StockReservation(item.getProductId(), item.getQuantity()))
+                .toList());
 
         User user = users.getReferenceById(SINGLE_USER_ID);
         BigDecimal total = cart.getItems().stream()

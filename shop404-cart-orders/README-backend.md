@@ -19,6 +19,7 @@ Non è previsto login cliente né registrazione. Il modello resta predisposto pe
 - `server.port=8080`; UI e API Spring sono su `http://localhost:8080/`.
 - `spring.datasource.url`, `username`, `password`: sovrascrivibili con `SHOP404_ORDERS_DB_URL`, `SHOP404_ORDERS_DB_USER`, `SHOP404_ORDERS_DB_PASSWORD`. I valori predefiniti sono quelli dello stack locale (`127.0.0.1:3307`, `connectionTimeZone=Europe/Rome`); in ambienti diversi vanno impostati tramite variabili d'ambiente.
 - `catalog.base-url`: sovrascrivibile con `SHOP404_CATALOG_BASE_URL` (predefinito `http://127.0.0.1:8081/shop404-product-catalog`); `catalog.connect-timeout=3s`, `catalog.read-timeout=5s`.
+- `SHOP404_CATALOG_INTERNAL_TOKEN`: segreto condiviso con il servizio Jakarta, inviato solo per la prenotazione atomica delle quantità in checkout. Lo script locale lo genera e lo conserva in `.local/local-secrets.properties`; in altri ambienti va configurato identico per entrambi i servizi.
 - Il meta `catalog-image-base-url` nelle pagine statiche punta direttamente alle immagini prodotto Jakarta (`http://127.0.0.1:8081/shop404-product-catalog/images`); aggiornarlo se cambiano host, porta o context path.
 - `spring.jpa.hibernate.ddl-auto=validate`, `spring.sql.init.mode=always`: all'avvio esegue `schema.sql` e verifica che lo schema MySQL corrisponda alle entity.
 - `shop404.frontend.origin=http://localhost:8080`: origine ammessa per CORS con credenziali; la UI integrata usa la stessa origine.
@@ -35,7 +36,7 @@ Carrello:
 - `POST /api/cart/items` con JSON `{"productId": 2, "quantity": 1}`: aggiunge/incrementa il prodotto dopo averne letto il dettaglio dal catalogo via WebClient; restituisce il carrello XML. Prodotto inesistente/disattivato: `404`; dati non validi: `400`; catalogo non raggiungibile: `503`.
 - `PUT /api/cart/items/{productId}` con JSON `{"quantity": 3}`: aggiorna la quantità (`>=1`); `404` se il prodotto non è nel carrello.
 - `DELETE /api/cart/items/{productId}`: rimuove la riga (`204`); `404` se assente.
-- `POST /api/checkout`: ricontrolla via Jakarta la disponibilità di ogni prodotto. Se uno o più prodotti non sono disponibili/disattivati, blocca il checkout con `400` e messaggio con gli ID, lasciando le righe nel carrello. Altrimenti, in un'unica transazione, crea ordine e righe con snapshot di nome, prezzo unitario, immagine, quantità e subtotale, svuota il carrello, lo marca `CHECKED_OUT`, crea un nuovo carrello attivo con nuova chiave e restituisce l'ordine XML ruotando il cookie.
+- `POST /api/checkout`: ricontrolla via Jakarta la disponibilità e prenota in modo atomico le quantità di tutte le righe. Se un prodotto è disattivato, esaurito o ha stock insufficiente, il catalogo annulla l'intera prenotazione e Spring blocca il checkout con `400`, lasciando le righe nel carrello. Se la prenotazione riesce, crea ordine e righe con snapshot di nome, prezzo unitario, immagine, quantità e subtotale, svuota il carrello, lo marca `CHECKED_OUT`, crea un nuovo carrello attivo e restituisce l'ordine XML ruotando il cookie.
 
 Ordini:
 

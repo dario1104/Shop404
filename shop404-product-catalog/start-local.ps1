@@ -82,6 +82,25 @@ $ordersUser = Resolve-SpringValue $orders['spring.datasource.username']
 $ordersPassword = Resolve-SpringValue $orders['spring.datasource.password']
 
 $secrets = Read-Properties $secretsPath
+$internalToken = $env:SHOP404_CATALOG_INTERNAL_TOKEN
+if (-not $internalToken) { $internalToken = $secrets['shop404.catalog.internal-token'] }
+$generatedInternalToken = $false
+if (-not $internalToken) {
+    $randomBytes = New-Object byte[] 32
+    $random = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $random.GetBytes($randomBytes) } finally { $random.Dispose() }
+    $internalToken = [Convert]::ToBase64String($randomBytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+    if (-not (Test-Path -LiteralPath $secretsPath)) {
+        New-Item -ItemType File -Path $secretsPath -Force | Out-Null
+    }
+    Add-Content -LiteralPath $secretsPath -Value "shop404.catalog.internal-token=$internalToken" -Encoding UTF8
+    $generatedInternalToken = $true
+}
+$env:SHOP404_CATALOG_INTERNAL_TOKEN = $internalToken
+if ($generatedInternalToken -and -not $Build) {
+    Stop-LocalService 8080 'shop404-cart-orders-0.0.1-SNAPSHOT.jar'
+    Stop-LocalService 8081 $tomcatDir
+}
 $rootUser = $env:SHOP404_MYSQL_ROOT_USER
 if (-not $rootUser) { $rootUser = $secrets['mysql.root.user'] }
 $rootPassword = $env:SHOP404_MYSQL_ROOT_PASSWORD
