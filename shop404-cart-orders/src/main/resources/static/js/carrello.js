@@ -5,12 +5,11 @@ $(document).ready(function () {
 });
 
 function caricaCarrello() {
-  $.ajax({ url: cartApiBaseUrl, dataType: 'xml', xhrFields: { withCredentials: true } }).done(function (xml) {
+  $.ajax({ url: cartApiBaseUrl, dataType: 'xml' }).done(function (xml) {
     articoliCarrello = [];
 
     $(xml).find('carrello > elemento').each(function () {
       var elemento = $(this);
-
       articoliCarrello.push({
         id: elemento.find('idProdotto').text(),
         nome: elemento.find('nome').text(),
@@ -35,7 +34,6 @@ function caricaCarrello() {
 
 function mostraCarrello() {
   var contenitore = $('#contenuto-carrello');
-
   contenitore.empty();
 
   if (articoliCarrello.length === 0) {
@@ -53,7 +51,8 @@ function mostraCarrello() {
   $('#checkout').prop('disabled', articoliNonDisponibili.length > 0);
   $('#avviso-disponibilita').remove();
   if (articoliNonDisponibili.length > 0) {
-    $('<p>').attr('id', 'avviso-disponibilita').attr('role', 'alert').addClass('stato').text('Alcuni prodotti non sono disponibili. Rimuovili dal carrello per procedere; puoi riprovare dopo una loro riattivazione.').prependTo(contenitore);
+    $('<p>').attr('id', 'avviso-disponibilita').attr('role', 'alert').addClass('stato')
+      .text('Alcuni prodotti non sono disponibili. Rimuovili dal carrello per procedere; puoi riprovare dopo una loro riattivazione.').prependTo(contenitore);
     $('#checkout-messaggio').removeClass('checkout-messaggio-errore')
       .text('Rimuovi i prodotti non disponibili per poter confermare l’ordine.')
       .prop('hidden', false);
@@ -64,19 +63,13 @@ function mostraCarrello() {
   var tabella = $('<table>').addClass('tabella-carrello');
   var intestazione = $('<thead>').appendTo(tabella);
   var rigaIntestazione = $('<tr>').appendTo(intestazione);
-
   $('<th>').text('Prodotto').appendTo(rigaIntestazione);
   $('<th>').text('Prezzo unitario').appendTo(rigaIntestazione);
   $('<th>').text('Quantità').appendTo(rigaIntestazione);
   $('<th>').text('Subtotale').appendTo(rigaIntestazione);
   $('<th>').text('Azioni').appendTo(rigaIntestazione);
-
   var corpo = $('<tbody>').appendTo(tabella);
-
-  $.each(articoliCarrello, function (indice, articolo) {
-    corpo.append(creaRigaArticolo(articolo));
-  });
-
+  $.each(articoliCarrello, function (indice, articolo) { corpo.append(creaRigaArticolo(articolo)); });
   tabella.appendTo(contenitore);
   aggiornaTotale();
 }
@@ -86,14 +79,7 @@ function creaRigaArticolo(articolo) {
   if (!articolo.disponibile) riga.addClass('prodotto-non-disponibile');
   var cellaProdotto = $('<td>').appendTo(riga);
   var contenutoProdotto = $('<div>').addClass('cella-prodotto').appendTo(cellaProdotto);
-
-  var immagineProdotto = immagineUrl(articolo.immagine);
-  $('<img>')
-    .attr('src', immagineProdotto)
-    .attr('alt', articolo.nome)
-    .addClass('miniatura')
-    .appendTo(contenutoProdotto);
-
+  $('<img>').attr('src', immagineUrl(articolo.immagine)).attr('alt', articolo.nome).addClass('miniatura').appendTo(contenutoProdotto);
   $('<span>').text(articolo.nome).appendTo(contenutoProdotto);
   if (!articolo.disponibile) $('<strong>').addClass('badge-non-disponibile').text('Non disponibile').appendTo(contenutoProdotto);
   $('<td>').text(formattaPrezzo(articolo.prezzo)).appendTo(riga);
@@ -101,21 +87,12 @@ function creaRigaArticolo(articolo) {
   var cellaQuantita = $('<td>').appendTo(riga);
   var controlliQuantita = $('<div>').addClass('controlli-quantita').appendTo(cellaQuantita);
   $('<span>').addClass('feedback-azione').attr('role', 'status').appendTo(cellaQuantita);
-  var campoQuantita = $('<input>')
-    .attr('type', 'number')
-    .attr('min', '1')
-    .attr('step', '1')
-    .addClass('campo-quantita')
-    .val(articolo.quantita)
-    .appendTo(controlliQuantita);
+  var campoQuantita = $('<input>').attr('type', 'number').attr('min', '1').attr('step', '1')
+    .addClass('campo-quantita').val(articolo.quantita).appendTo(controlliQuantita);
 
   function cambiaValoreInAttesa(delta) {
     var valore = Number(campoQuantita.val());
-
-    if (!Number.isInteger(valore) || valore < 1) {
-      valore = articolo.quantita;
-    }
-
+    if (!Number.isInteger(valore) || valore < 1) valore = articolo.quantita;
     var nuovaQuantita = Math.max(1, valore + delta);
     campoQuantita.val(nuovaQuantita);
     applicaQuantita(nuovaQuantita);
@@ -127,7 +104,6 @@ function creaRigaArticolo(articolo) {
       riga.find('.feedback-azione').addClass('feedback-azione-errore').text('Inserisci una quantità maggiore di zero.');
       return false;
     }
-
     riga.find('.feedback-azione').empty().removeClass('feedback-azione-errore');
     articolo.quantita = nuovaQuantita;
     campoQuantita.val(nuovaQuantita);
@@ -137,51 +113,16 @@ function creaRigaArticolo(articolo) {
     return true;
   }
 
-  $('<button>')
-    .attr('type', 'button')
-    .attr('aria-label', 'Diminuisci quantità')
-    .addClass('pulsante-quantita')
-    .text('−')
-    .on('click', function () {
-      cambiaValoreInAttesa(-1);
-    })
-    .prependTo(controlliQuantita);
-
-  $('<button>')
-    .attr('type', 'button')
-    .attr('aria-label', 'Aumenta quantità')
-    .addClass('pulsante-quantita')
-    .text('+')
-    .on('click', function () {
-      cambiaValoreInAttesa(1);
-    })
-    .appendTo(controlliQuantita);
-
-  $('<button>')
-    .attr('type', 'button')
-    .addClass('pulsante pulsante-secondario pulsante-aggiorna-quantita')
-    .text('Aggiorna quantità')
-    .on('click', function () {
-      applicaQuantita(Number(campoQuantita.val()));
-    })
-    .appendTo(controlliQuantita);
-
-  $('<td>')
-    .addClass('subtotale')
-    .text(formattaPrezzo(articolo.prezzo * articolo.quantita))
-    .appendTo(riga);
-
+  $('<button>').attr('type', 'button').attr('aria-label', 'Diminuisci quantità').addClass('pulsante-quantita')
+    .text('−').on('click', function () { cambiaValoreInAttesa(-1); }).prependTo(controlliQuantita);
+  $('<button>').attr('type', 'button').attr('aria-label', 'Aumenta quantità').addClass('pulsante-quantita')
+    .text('+').on('click', function () { cambiaValoreInAttesa(1); }).appendTo(controlliQuantita);
+  $('<button>').attr('type', 'button').addClass('pulsante pulsante-secondario pulsante-aggiorna-quantita')
+    .text('Aggiorna quantità').on('click', function () { applicaQuantita(Number(campoQuantita.val())); }).appendTo(controlliQuantita);
+  $('<td>').addClass('subtotale').text(formattaPrezzo(articolo.prezzo * articolo.quantita)).appendTo(riga);
   var cellaAzioni = $('<td>').appendTo(riga);
-
-  $('<button>')
-    .attr('type', 'button')
-    .addClass('pulsante pulsante-rimuovi')
-    .text('Rimuovi')
-    .on('click', function () {
-      rimuoviArticolo(articolo);
-    })
-    .appendTo(cellaAzioni);
-
+  $('<button>').attr('type', 'button').addClass('pulsante pulsante-rimuovi').text('Rimuovi')
+    .on('click', function () { rimuoviArticolo(articolo); }).appendTo(cellaAzioni);
   return riga;
 }
 
@@ -191,7 +132,6 @@ function aggiornamentoCarrello(articolo, nuovaQuantita) {
     method: 'PUT',
     contentType: 'application/json',
     dataType: 'xml',
-    xhrFields: { withCredentials: true },
     data: JSON.stringify({ quantity: nuovaQuantita })
   }).fail(function (xhr) {
     var messaggio = $(xhr.responseXML).find('messaggio').first().text();
@@ -203,12 +143,9 @@ function aggiornamentoCarrello(articolo, nuovaQuantita) {
 function rimuoviArticolo(articolo) {
   $.ajax({
     url: cartApiBaseUrl + '/items/' + encodeURIComponent(articolo.id),
-    method: 'DELETE',
-    xhrFields: { withCredentials: true }
+    method: 'DELETE'
   }).done(function () {
-    articoliCarrello = $.grep(articoliCarrello, function (elemento) {
-      return elemento.id !== articolo.id;
-    });
+    articoliCarrello = $.grep(articoliCarrello, function (elemento) { return elemento.id !== articolo.id; });
     mostraCarrello();
   }).fail(function (xhr) {
     var messaggio = $(xhr.responseXML).find('messaggio').first().text();
@@ -218,13 +155,8 @@ function rimuoviArticolo(articolo) {
 
 function aggiornaTotale() {
   var totale = 0;
-
-  $.each(articoliCarrello, function (indice, articolo) {
-    totale = totale + articolo.prezzo * articolo.quantita;
-  });
-
-  $('#totale-carrello')
-    .empty()
+  $.each(articoliCarrello, function (indice, articolo) { totale += articolo.prezzo * articolo.quantita; });
+  $('#totale-carrello').empty()
     .append($('<span>').addClass('totale-etichetta').text('Totale complessivo'))
     .append($('<strong>').addClass('totale-importo').text(formattaPrezzo(totale)));
 }
