@@ -58,7 +58,7 @@ HTTP Request → SERVLET → SERVICE → DAO → MODEL → DATABASE MySQL (shop4
 
 ```
 
-**Spiegazione:** Descriptor della web app: resource-ref JNDI per il datasource `jdbc/shop404Catalog`, filter `adminAuth` mapped su /admin/*, error-page per 400/404/500/503 verso error.jsp.
+**Spiegazione:** Descriptor web app: resource-ref JNDI datasource, filter adminAuth, error-page.
 
 #### `META-INF/context.xml`
 
@@ -82,7 +82,7 @@ HTTP Request → SERVLET → SERVICE → DAO → MODEL → DATABASE MySQL (shop4
 
 ```
 
-**Spiegazione:** Configurazione Tomcat del context: Resource JNDI `jdbc/shop404Catalog` (datasource MySQL con URL porta 3306, utente e password) e Environment `adminUsername`/`adminPassword` per le credenziali admin.
+**Spiegazione:** Context Tomcat: datasource JNDI MySQL porta 3306 + credenziali admin.
 
 #### `sql/schema.sql`
 
@@ -122,7 +122,7 @@ INSERT IGNORE INTO categories(name) VALUES
 
 ```
 
-**Spiegazione:** Script di creazione dello schema `shop404_product_catalog`: tabelle `categories` e `products` con vincoli (unique su categoria+nome, stock non negativo, prezzo).
+**Spiegazione:** Schema DB shop404_product_catalog: categories, products.
 
 #### `sql/seed.sql`
 
@@ -157,13 +157,12 @@ INSERT IGNORE INTO products (name,description,extended_description,price,brand,i
 
 ```
 
-**Spiegazione:** Script di seed con le categorie e i 25 prodotti iniziali (INSERT IGNORE per idempotenza).
+**Spiegazione:** Seed con 5 categorie e 25 prodotti.
 
 ---
 
 ## Funzionalità 1: API Pubbliche Catalogo (XML)
 
-Servlet senza autenticazione che generano risposte XML dal database.
 
 #### `CategoriesXmlServlet.java`
 
@@ -209,7 +208,7 @@ public class CategoriesXmlServlet extends HttpServlet {
 
 ```
 
-**Spiegazione metodi:** `init()`: inizializza i service. `doGet()`: legge categorie via service e invia XML; CatalogException → 503. `sendXml()`/`sendXmlError()`: helper statici per risposta XML ed errore. `doPost/doPut/doDelete()`: 405.
+**Spiegazione metodi:** init, doGet (categorie XML), sendXml/sendXmlError helper, doPost/doPut/doDelete (405).
 
 #### `ProductRandomXmlServlet.java`
 
@@ -256,7 +255,7 @@ public class ProductRandomXmlServlet extends HttpServlet {
 
 ```
 
-**Spiegazione metodi:** `doGet()`: legge parametri category/limit, normalizza categoria, chiama service per prodotti casuali attivi, invia XML; errori 400/503. `doPost/doPut/doDelete()`: 405.
+**Spiegazione metodi:** doGet (products random per categoria), doPost/doPut/doDelete (405).
 
 #### `ProductDetailXmlServlet.java`
 
@@ -299,7 +298,7 @@ public class ProductDetailXmlServlet extends HttpServlet {
 
 ```
 
-**Spiegazione metodi:** `doGet()`: estrae id dal path, valida formato, cerca prodotto attivo (404 se assente), invia XML; errori 400/503. `doPost/doPut/doDelete()`: 405.
+**Spiegazione metodi:** doGet (dettaglio prodotto per id), doPost/doPut/doDelete (405).
 
 #### `ProductImageServlet.java`
 
@@ -385,7 +384,7 @@ public class ProductImageServlet extends HttpServlet {
 
 ```
 
-**Spiegazione:** Servlet che serve i file immagine prodotto dalla directory images di Tomcat, con validazione del nome file.
+**Spiegazione:** Servlet immagini prodotto.
 
 #### `ProductXmlService.java + impl`
 
@@ -405,7 +404,7 @@ public interface ProductXmlService {
 
 ```
 
-**Spiegazione:** Interfaccia per la serializzazione XML dei dati catalogo (categorie, lista prodotti, singolo prodotto).
+**Spiegazione:** Interfaccia serializzazione XML catalogo.
 
 #### `ProductXmlServiceImpl.java`
 
@@ -437,7 +436,7 @@ public class ProductXmlServiceImpl implements ProductXmlService {
 
 ```
 
-**Spiegazione:** Implementazione che usa le classi JAXB `CatalogXml` per generare le stringhe XML delle risposte API.
+**Spiegazione:** Implementazione con CatalogXml JAXB.
 
 #### `ProductService.java + impl`
 
@@ -467,7 +466,7 @@ public interface ProductService {
 
 ```
 
-**Spiegazione:** Interfaccia dei casi d'uso sul catalogo: findRandomActiveProducts, findActiveProduct, findCategories, findAllProducts, findProduct, createProduct, updateProduct, deactivateProduct, setProductActive, reserveStock, releaseStock.
+**Spiegazione:** Interfaccia casi d'uso catalogo.
 
 #### `ProductServiceImpl.java`
 
@@ -598,7 +597,7 @@ public class ProductServiceImpl implements ProductService {
 
 ```
 
-**Spiegazione metodi:** `findRandomActiveProducts()`: valida limit, normalizza categoria, delega al DAO; SQLException → CatalogException. `normalizeCategory()`: trim+lowercase e verifica esistenza categoria. `createProduct()`/`updateProduct()`: validano e delegano al DAO, gestiscono duplicate key (1062/23000) con messaggio user-friendly. `reserveStock()`/`releaseStock()`: validano reservations e delegano al DAO transazionale. `validate()`: controlla nome, prezzo, stock, categoria, descrizioni.
+**Spiegazione metodi:** findRandomActiveProducts, normalizeCategory, createProduct/updateProduct (duplicate key), reserveStock/releaseStock, validate.
 
 #### `ProductDao.java`
 
@@ -743,7 +742,7 @@ public class ProductDao {
 
 ```
 
-**Spiegazione metodi:** `findRandomActive()`: query SQL WITH active=TRUE [AND category] ORDER BY RAND() LIMIT. `findActiveById()`/`findAll()`/`findById()`: query di lettura. `insert()`/`update()`: INSERT/UPDATE con bind parametri. `reserveStock()`: transazione manuale con auto-commit=false, UPDATE stock_quantity-? WHERE id=? AND active=TRUE AND stock_quantity>=? per cada item ordinato per id; rollback se qualche update fallisce; commit se tutti ok. `releaseStock()`: increment stock simmetrico. `bind()`/`map()`: helper per prepared statement e result set.
+**Spiegazione metodi:** findRandomActive (SQL RAND()), findActiveById/findAll/findById, insert/update, reserveStock (transazione con stock_quantity>=?), releaseStock, bind/map.
 
 #### `CategoryDao.java`
 
@@ -774,7 +773,7 @@ public class CategoryDao {
 
 ```
 
-**Spiegazione:** DAO per la tabella `categories`: findAll, findIdByName.
+**Spiegazione:** DAO categories: findAll, findIdByName.
 
 #### `Database.java`
 
@@ -805,7 +804,7 @@ public final class Database {
 
 ```
 
-**Spiegazione:** Helper statico che lookuppa il datasource JNDI `java:comp/env/jdbc/shop404Catalog` e restituisce connessioni JDBC; NamingException → SQLException.
+**Spiegazione:** Helper JNDI datasource.
 
 #### `Model: Product.java`
 
@@ -861,7 +860,7 @@ public class Product {
 
 ```
 
-**Spiegazione:** POJO del prodotto: id, nome, descrizioni, prezzo, marca, immagine, categoryId/categoria, active, stockQuantity, date create/update.
+**Spiegazione:** POJO prodotto con stockQuantity.
 
 #### `Model: Category.java`
 
@@ -889,7 +888,7 @@ public class Category {
 
 ```
 
-**Spiegazione:** POJO della categoria: id, nome, descrizione.
+**Spiegazione:** POJO categoria.
 
 #### `Model: StockReservation.java`
 
@@ -900,7 +899,7 @@ public record StockReservation(long productId, int quantity) { }
 
 ```
 
-**Spiegazione:** Record per la prenotazione stock: productId e quantity.
+**Spiegazione:** Record productId+quantity.
 
 #### `XML: CatalogXml.java`
 
@@ -1022,7 +1021,7 @@ public final class CatalogXml {
 
 ```
 
-**Spiegazione:** Classi JAXB `Products`/`ProductData` e `Categories`/`CategoryData` per serializzare le risposte API; `ProductData(Product)` costruisce il DTO XML calcolando `availability` = active && stockQuantity>0 ? Feliz : Esaurito e include `stockQuantity`.
+**Spiegazione:** Classi JAXB Products/ProductData/Categories; availability = active && stock>0 ? Dostupno : Esaurito; include stockQuantity.
 
 #### `XML: JaxbXmlCodec.java`
 
@@ -1089,7 +1088,7 @@ public final class JaxbXmlCodec {
 
 ```
 
-**Spiegazione:** Codec statico per marshalling/unmarshalling JAXB con content type XML UTF-8.
+**Spiegazione:** Codec marshalling JAXB.
 
 #### `XML: ApiErrorXml.java`
 
@@ -1116,7 +1115,7 @@ public class ApiErrorXml {
 
 ```
 
-**Spiegazione:** DTO XML per gli errori: root `<errore>` con elemento `<messaggio>`.
+**Spiegazione:** DTO errore <errore><messaggio>.
 
 ---
 
@@ -1166,13 +1165,12 @@ public class DatabaseHealthServlet extends HttpServlet {
 
 ```
 
-**Spiegazione metodi:** `doGet()`: apre connessione JNDI, esegue SELECT DATABASE() e COUNT(*) FROM products, restituisce JSON UP con nome DB e numero prodotti (200) o DOWN (503) in caso di eccezione.
+**Spiegazione metodi:** doGet (query DATABASE() e COUNT(*), JSON UP/DOWN).
 
 ---
 
 ## Funzionalità 3: Inventory Reservation/Release
 
-Endpoint interni protetti da token, chiamati dal backend Spring durante il checkout.
 
 #### `InventoryReservationServlet.java`
 
@@ -1287,7 +1285,7 @@ public class InventoryReservationServlet extends HttpServlet {
 
 ```
 
-**Spiegazione metodi:** `doPost()`: verifica token da variabile d'ambiente SHOP404_CATALOG_INTERNAL_TOKEN (503 se mancante), confronta header X-Shop404-Internal-Token con MessageDigest.isEqual (401 se diverso), valida content length (16KB) e content type (XML), deserializza InventoryReservationXml, valide items (1-100), chiama productService.reserveStock() o releaseStock() secondo il path; 409 se stock non disponibile, 404 per release non trovata, 204 su successo; errori JAXB → 400, CatalogException → 503. `readRequest()`: legge il body. `init()`: inizializza productService. `doGet/doPut/doDelete()`: 405.
+**Spiegazione metodi:** doPost (verifica token env, header X-Shop404-Internal-Token con MessageDigest, valida XML, reserve/release stock, 204/409/404/503); readRequest; doGet/doPut/doDelete (405).
 
 #### `InventoryReservationXml.java`
 
@@ -1335,7 +1333,7 @@ public class InventoryReservationXml {
 
 ```
 
-**Spiegazione:** Classe JAXB root `prenotazione` con lista `elemento` (idProdotto, quantita) e metodo `toReservations()` che converte in `StockReservation`.
+**Spiegazione:** JAXB root prenotazione con elementi.
 
 ---
 
@@ -1384,7 +1382,7 @@ public class AdminLoginServlet extends HttpServlet {
 
 ```
 
-**Spiegazione metodi:** `doGet()`: redirige se già loggedIn, altrimenti mostra login.jsp. `doPost()`: confronta username/password con AppConfig in tempo costante; se korrette invalida vecchia sessione, crea nuova con loggedIn=true e redirige; altrimenti 401 con errore. `isAuthenticated()`: controlla flag loggedIn. `constantTimeEquals()`: confronto a tempo costante.
+**Spiegazione metodi:** doGet (redirige se loggedIn), doPost (confronto credenziali tempo costante, seta loggedIn in sessione), isAuthenticated, constantTimeEquals.
 
 #### `AdminLogoutServlet.java`
 
@@ -1409,7 +1407,7 @@ public class AdminLogoutServlet extends HttpServlet {
 
 ```
 
-**Spiegazione metodi:** `doPost()`: invalida sessione e redirige al login. `doGet()`: mostra logout-confirm.jsp.
+**Spiegazione metodi:** doPost (invalida sessione), doGet (logout-confirm.jsp).
 
 #### `AdminAuthFilter.java`
 
@@ -1439,7 +1437,7 @@ public class AdminAuthFilter implements Filter {
 
 ```
 
-**Spiegazione metodi:** `doFilter()`: salta /admin/login; per le altre route /admin/* verifica sessione e flag loggedIn, redirige al login se non autenticato.
+**Spiegazione metodi:** doFilter (verifica loggedIn su /admin/*, redirige login).
 
 #### `AppConfig.java`
 
@@ -1465,7 +1463,7 @@ public final class AppConfig {
 
 ```
 
-**Spiegazione metodi:** `getAdminUsername()`/`getAdminPassword()`: leggono da JNDI java:comp/env, lanciano IllegalStateException se mancanti o segnaposto. `lookup()`: helper JNDI.
+**Spiegazione metodi:** getAdminUsername/getAdminPassword (JNDI), lookup.
 
 #### `login.jsp`
 
@@ -1518,7 +1516,7 @@ public final class AppConfig {
 
 ```
 
-**Spiegazione:** Form di login admin (username, password).
+**Spiegazione:** Form login admin.
 
 #### `logout-confirm.jsp`
 
@@ -1551,7 +1549,7 @@ public final class AppConfig {
 
 ```
 
-**Spiegazione:** Pagina di conferma logout.
+**Spiegazione:** Conferma logout.
 
 ---
 
@@ -1802,7 +1800,7 @@ public class AdminProductsServlet extends HttpServlet {
 
 ```
 
-**Spiegazione metodi:** `doGet()`: action=new→form vuoto, action=edit→carica prodotto (404 se assente), default→lista products.jsp. `doPost()`: gestisce action deactivate/activate/create/update; per create/update legge form, salva immagine upload (max 5MB, validata con ImageIO, formato png/jpg/gif, nome UUID), chiama service; errori → forwardFormError con messaggio; cleanup file in caso di errore. `saveImageFile()`: validazione e salvataggio immagine. `fromRequest()`/`fromRequestSafe()`: parsifica parametri in Product. `parseId()`: parsifica id positivo. `forwardForm()`: carica label categorie e forwarda product-form.jsp. `redirectList()`: redirige alla lista. `deleteReplacedUpload()`/`deleteQuietly()`: gestione file immagine vecchi/orfani.
+**Spiegazione metodi:** doGet (new/edit/lista), doPost (deactivate/activate/create/update con upload immagine max 5MB validato ImageIO), saveImageFile, fromRequest/fromRequestSafe, parseId, forwardForm, redirectList, deleteReplacedUpload/deleteQuietly.
 
 #### `products.jsp`
 
@@ -1934,7 +1932,7 @@ public class AdminProductsServlet extends HttpServlet {
 
 ```
 
-**Spiegazione:** Pagina lista prodotti admin con azioni activate/deactivate/edit/new.
+**Spiegazione:** Lista prodotti admin.
 
 #### `product-form.jsp`
 
@@ -2081,7 +2079,7 @@ public class AdminProductsServlet extends HttpServlet {
 
 ```
 
-**Spiegazione:** Form per creare/modificare prodotto (nome, descrizioni, marca, prezzo, stock, categoria, active, upload immagine).
+**Spiegazione:** Form create/modifica prodotto.
 
 ---
 
@@ -2131,7 +2129,7 @@ public class ApiNotFoundServlet extends HttpServlet {
 
 ```
 
-**Spiegazione:** Servlet che intercetta le route /api inesistenti e restituisce errore XML 404.
+**Spiegazione:** 404 per route API inesistenti.
 
 #### `CatalogException.java`
 
@@ -2146,7 +2144,7 @@ public class CatalogException extends RuntimeException {
 
 ```
 
-**Spiegazione:** Eccezione custom che avvolge gli errori di accesso al catalogo (SQL, ecc.).
+**Spiegazione:** Eccezione custom catalogo.
 
 #### `error/error.jsp`
 
@@ -2157,15 +2155,8 @@ public class CatalogException extends RuntimeException {
 
 ```
 
-**Spiegazione:** Pagina JSP di errore genericused dalle error-page di web.xml per codici 400/404/500/503.
+**Spiegazione:** Pagina errore generic per 400/404/500/503.
 
 ---
 
-*Documento integrals: codice completo + spiegazione per file. Backend JakartaEE shop-product-catalog. Generato il 2026-12-24.*
-
----
-
-## Nota di verifica (2026-12-24)
-
-Il codice JakartaEE è stato verificato: è già ben formattato, senza import wildcard,
-senza codice morto. Nessuna modifica necessaria.
+*Documento integrals aggiornato. Backend JakartaEE shop-product-catalog. 2026-12-27*
