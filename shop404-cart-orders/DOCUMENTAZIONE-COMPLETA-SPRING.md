@@ -22,6 +22,8 @@ FRONTEND (HTML/JS)  →  CONTROLLER (REST)  →  SERVICE  →  REPOSITORY (JPA) 
 ﻿spring.application.name=shop404-cart-orders
 server.port=8080
 shop404.frontend.origin=http://localhost:8080
+# Utente logico corrente senza login; in futuro sara risolto via autenticazione/sessione.
+shop404.user.id=1
 
 spring.datasource.url=${SHOP404_ORDERS_DB_URL:jdbc:mysql://127.0.0.1:3306/shop404_cart_orders?connectionTimeZone=Europe/Rome}
 spring.datasource.username=${SHOP404_ORDERS_DB_USER:shop404_orders_app}
@@ -37,7 +39,6 @@ spring.sql.init.encoding=UTF-8
 catalog.base-url=${SHOP404_CATALOG_BASE_URL:http://127.0.0.1:8081/shop404-product-catalog}
 catalog.connect-timeout=3s
 catalog.read-timeout=5s
-
 ```
 
 **Spiegazione:** Configurazione Spring Boot: porta 8080, datasource MySQL (porta 3306), JPA validate, init SQL, URL catalogo per WebClient.
@@ -127,28 +128,33 @@ CREATE TABLE IF NOT EXISTS order_items (
 ## Funzionalità 1: Visualizzazione Catalogo (proxy)
 
 
+#### `common.js (frontend)`
+
+```javascript
+// Helper condivisi tra le pagine Shop404: vanno inclusi prima degli script di pagina.
+var apiBaseUrl = ($('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog').replace(/\/catalog\/?$/, '');
+
+function formattaPrezzo(valore) {
+  var prezzo = Number(valore);
+  return Number.isFinite(prezzo)
+    ? prezzo.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })
+    : '—';
+}
+```
+
+**Spiegazione:** Helper condivisi `apiBaseUrl` e `formattaPrezzo`, inclusi da tutte le pagine prima degli script di pagina.
+
 #### `prodotti.js (frontend)`
 
 ```javascript
 var prodottiCorrenti = [];
 var versioneRichiestaCatalogo = 0;
 var catalogApiBaseUrl = $('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog';
-var apiBaseUrl = catalogApiBaseUrl.replace(/\/catalog\/?$/, '');
 var catalogImageBaseUrl = $('meta[name="catalog-image-base-url"]').attr('content')
   || window.location.origin + '/images';
 var cartApiBaseUrl = apiBaseUrl + '/cart';
 var timerNotificaCarrello;
 
-// UUID fixo per single-user system:.functions across diversi origins (localhost/127.0.0.1)
-var DEFAULT_CART_ID = '00000000-0000-4000-8000-000000000001';
-
-function getCartId() {
-  return DEFAULT_CART_ID;
-}
-
-function setCartId(id) {
-  // No-op: con UUID fixo non serve aggiornare localStorage
-}
 function immagineUrl(value) {
   if (!value) return value;
   var imageName = value.match(/^\/?(?:api\/catalog\/)?images\/([^/?#]+)$/)
@@ -493,10 +499,6 @@ function creaCard(prodotto) {
   return card;
 }
 
-function formattaPrezzo(prezzo) {
-  return prezzo.toFixed(2).replace('.', ',') + ' €';
-}
-
 function apriModale(prodotto) {
   var contenuto = $('#contenuto-modale');
 
@@ -548,11 +550,8 @@ function aggiungiAlCarrello(prodotto, pulsante) {
     method: 'POST',
     contentType: 'application/json',
     dataType: 'xml',
-    headers: { 'X-Cart-Id': getCartId() },
     data: JSON.stringify({ productId: Number(prodotto.id), quantity: 1 })
-  }).done(function (data, textStatus, xhr) {
-    var newCartId = xhr.getResponseHeader('X-Cart-Id');
-    if (newCartId) setCartId(newCartId);
+  }).done(function () {
     aggiornaContatoreCarrello();
     window.alert('Aggiunto al carrello: ' + prodotto.nome + '.');
   }).fail(function (xhr) {
@@ -589,7 +588,7 @@ function mostraNotificaCarrello(messaggio, errore) {
 }
 
 function aggiornaContatoreCarrello() {
-  $.ajax({ url: cartApiBaseUrl, dataType: 'xml', headers: { 'X-Cart-Id': getCartId() } }).done(function (xml) {
+  $.get(cartApiBaseUrl, function (xml) {
     var totaleArticoli = 0;
 
     $(xml).find('carrello > elemento').each(function () {
@@ -597,12 +596,11 @@ function aggiornaContatoreCarrello() {
     });
 
     $('#contatore-carrello').text(totaleArticoli);
-  });
+  }, 'xml');
 }
-
 ```
 
-**Spiegazione:** caricatopprodotti/categorie via proxy, aggiungiAlCarrello (POST), aggiornaContatoreCarrello, filtra/ordina, getCartId (UUID fixo).
+**Spiegazione:** carica prodotti/categorie via proxy, aggiungiAlCarrello (POST), aggiornaContatoreCarrello (GET), filtra/ordina. Nessun identificativo carrello lato frontend: il carrello attivo è gestito nel DB.
 
 #### `CatalogProxyController.java`
 
@@ -867,7 +865,7 @@ $(document).ready(function () {
 });
 
 function caricaCarrello() {
-  $.ajax({ url: cartApiBaseUrl, dataType: 'xml', headers: { 'X-Cart-Id': getCartId() } }).done(function (xml) {
+  $.get(cartApiBaseUrl, function (xml) {
     articoliCarrello = [];
 
     $(xml).find('carrello > elemento').each(function () {
@@ -884,7 +882,7 @@ function caricaCarrello() {
     });
 
     mostraCarrello();
-  }).fail(function () {
+  }, 'xml').fail(function () {
     articoliCarrello = [];
     $('#avviso-disponibilita').remove();
     $('#checkout').prop('disabled', true);
@@ -1053,7 +1051,6 @@ function aggiornamentoCarrello(articolo, nuovaQuantita) {
     method: 'PUT',
     contentType: 'application/json',
     dataType: 'xml',
-    headers: { 'X-Cart-Id': getCartId() },
     data: JSON.stringify({ quantity: nuovaQuantita })
   }).fail(function (xhr) {
     var messaggio = $(xhr.responseXML).find('messaggio').first().text();
@@ -1065,8 +1062,7 @@ function aggiornamentoCarrello(articolo, nuovaQuantita) {
 function rimuoviArticolo(articolo) {
   $.ajax({
     url: cartApiBaseUrl + '/items/' + encodeURIComponent(articolo.id),
-    method: 'DELETE',
-    headers: { 'X-Cart-Id': getCartId() }
+    method: 'DELETE'
   }).done(function () {
     articoliCarrello = $.grep(articoliCarrello, function (elemento) {
       return elemento.id !== articolo.id;
@@ -1165,12 +1161,12 @@ function aggiornaTotale() {
   </footer>
 
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-  <script src="js/prodotti.js?v=20261224-1428"></script>
-  <script src="js/carrello.js?v=20261224-1428"></script>
-  <script src="js/checkout.js?v=20261224-1428"></script>
+  <script src="js/common.js?v=20261227-1616"></script>
+  <script src="js/prodotti.js?v=20261227-1616"></script>
+  <script src="js/carrello.js?v=20261227-1559"></script>
+  <script src="js/checkout.js?v=20261227-1616"></script>
 </body>
 </html>
-
 ```
 
 **Spiegazione:** Pagina carrello con tabella articoli, controlli quantità, totale, pannello checkout.
@@ -1185,8 +1181,6 @@ import com.shop404.cartorders.dto.request.UpdateCartItemRequest;
 import com.shop404.cartorders.dto.response.CartResponse;
 import com.shop404.cartorders.service.CartService;
 import com.shop404.cartorders.service.CartXmlService;
-import jakarta.servlet.http.HttpServletRequest;
-import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -1196,7 +1190,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -1204,7 +1197,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/cart")
 @CrossOrigin(origins = "${shop404.frontend.origin:http://localhost:8080}", allowCredentials = "false")
 public class CartController {
-    private static final String CART_HEADER = "X-Cart-Id";
     private final CartService cartService;
     private final CartXmlService cartXmlService;
 
@@ -1214,46 +1206,70 @@ public class CartController {
     }
 
     @GetMapping(produces = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<String> get(@RequestHeader(value = CART_HEADER, required = false) String cartId,
-                                      HttpServletRequest request) {
-        CartResponse cart = cartService.getActiveCart(readKey(cartId));
+    public ResponseEntity<String> get() {
+        CartResponse cart = cartService.getActiveCart();
         return XmlResponses.ok(cartXmlService.toXml(cart));
     }
 
     @PostMapping(value = "/items", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<String> add(@RequestHeader(value = CART_HEADER, required = false) String cartId,
-                                      @RequestBody AddCartItemRequest body) {
-        CartResponse cart = cartService.addItem(readKey(cartId), body);
+    public ResponseEntity<String> add(@RequestBody AddCartItemRequest body) {
+        CartResponse cart = cartService.addItem(body);
         return XmlResponses.ok(cartXmlService.toXml(cart));
     }
 
     @PutMapping(value = "/items/{productId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<String> update(@RequestHeader(value = CART_HEADER, required = false) String cartId,
-                                         @PathVariable long productId, @RequestBody UpdateCartItemRequest body) {
-        CartResponse cart = cartService.updateItem(readKey(cartId), productId, body);
+    public ResponseEntity<String> update(@PathVariable long productId, @RequestBody UpdateCartItemRequest body) {
+        CartResponse cart = cartService.updateItem(productId, body);
         return XmlResponses.ok(cartXmlService.toXml(cart));
     }
 
     @DeleteMapping("/items/{productId}")
-    public ResponseEntity<Void> remove(@RequestHeader(value = CART_HEADER, required = false) String cartId,
-                                       @PathVariable long productId) {
-        cartService.removeItem(readKey(cartId), productId);
+    public ResponseEntity<Void> remove(@PathVariable long productId) {
+        cartService.removeItem(productId);
         return ResponseEntity.noContent().build();
-    }
-
-    private UUID readKey(String value) {
-        if (value == null || value.isBlank()) return UUID.randomUUID();
-        try {
-            return UUID.fromString(value);
-        } catch (IllegalArgumentException ex) {
-            throw new IllegalArgumentException("Header X-Cart-Id non valido");
-        }
     }
 }
 
 ```
 
-**Spiegazione metodi:** get/add/update/remove, readKey (UUID header), usa XmlResponses.ok().
+**Spiegazione metodi:** get/add/update/remove senza identificativo cliente: il carrello attivo è quello dell'utente corrente nel DB. Usa XmlResponses.ok().
+
+#### `CurrentUserProvider.java`
+
+```java
+package com.shop404.cartorders.service;
+
+import com.shop404.cartorders.entity.User;
+import com.shop404.cartorders.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+/**
+ * Fornisce l'utente corrente dell'applicazione. Attualmente esiste un solo utente logico
+ * senza login (id configurato); in futuro sarà risolto tramite autenticazione o sessione,
+ * sostituendo questa implementazione senza toccare i casi d'uso.
+ */
+@Component
+public class CurrentUserProvider {
+    private final UserRepository users;
+    private final long userId;
+
+    public CurrentUserProvider(UserRepository users, @Value("${shop404.user.id:1}") long userId) {
+        this.users = users;
+        this.userId = userId;
+    }
+
+    public long currentUserId() {
+        return userId;
+    }
+
+    public User currentUser() {
+        return users.getReferenceById(userId);
+    }
+}
+```
+
+**Spiegazione:** Fornisce l'utente corrente: oggi un id configurato (`shop404.user.id`, default 1) senza login; in futuro sarà risolto via autenticazione/sessione senza modificare i casi d'uso.
 
 #### `CartService.java`
 
@@ -1263,14 +1279,13 @@ package com.shop404.cartorders.service;
 import com.shop404.cartorders.dto.response.CartResponse;
 import com.shop404.cartorders.dto.request.AddCartItemRequest;
 import com.shop404.cartorders.dto.request.UpdateCartItemRequest;
-import java.util.UUID;
 
 /** Cart use-case contract. */
 public interface CartService {
-    CartResponse getActiveCart(UUID anonymousKey);
-    CartResponse addItem(UUID anonymousKey, AddCartItemRequest request);
-    CartResponse updateItem(UUID anonymousKey, long productId, UpdateCartItemRequest request);
-    UUID removeItem(UUID anonymousKey, long productId);
+    CartResponse getActiveCart();
+    CartResponse addItem(AddCartItemRequest request);
+    CartResponse updateItem(long productId, UpdateCartItemRequest request);
+    void removeItem(long productId);
 }
 
 ```
@@ -1288,15 +1303,13 @@ import com.shop404.cartorders.dto.response.CartItemResponse;
 import com.shop404.cartorders.dto.response.CartResponse;
 import com.shop404.cartorders.entity.Cart;
 import com.shop404.cartorders.entity.CartItem;
-import com.shop404.cartorders.exception.CatalogUnavailableException;
 import com.shop404.cartorders.exception.NotFoundException;
 import com.shop404.cartorders.repository.CartRepository;
-import com.shop404.cartorders.repository.UserRepository;
 import com.shop404.cartorders.service.CartService;
+import com.shop404.cartorders.service.CurrentUserProvider;
 import com.shop404.cartorders.service.ProductCatalogClient;
-import com.shop404.cartorders.xml.CatalogProductXml;
-import com.shop404.cartorders.xml.CatalogProductXmlReader;
-import jakarta.xml.bind.JAXBException;
+import com.shop404.cartorders.xml.CatalogProductReader;
+import com.shop404.cartorders.xml.CatalogProductReader.CatalogProduct;
 import java.math.BigDecimal;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -1304,43 +1317,37 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class CartServiceImpl implements CartService {
-    private static final long SINGLE_USER_ID = 1L;
     private final CartRepository carts;
     private final ProductCatalogClient catalog;
-    private final UserRepository users;
+    private final CurrentUserProvider currentUser;
 
-    public CartServiceImpl(CartRepository carts, ProductCatalogClient catalog, UserRepository users) {
+    public CartServiceImpl(CartRepository carts, ProductCatalogClient catalog, CurrentUserProvider currentUser) {
         this.carts = carts;
         this.catalog = catalog;
-        this.users = users;
+        this.currentUser = currentUser;
     }
 
     /**
-     * Restituisce il carrello attivo per la chiave richiesta. Se la chiave identifica un
-     * carrello non più attivo (ad esempio già chiuso al checkout) viene creato un nuovo
-     * carrello con una chiave diversa, per rispettare il vincolo di unicità su anonymous_key.
+     * Restituisce il carrello attivo dell'utente corrente. Se non esiste viene creato un nuovo
+     * carrello con una chiave generata lato server.
      */
-    private Cart activeCart(UUID key) {
-        if (key == null) throw new IllegalArgumentException("Identificativo carrello non valido");
-        return carts.findActiveByKey(key).orElseGet(() -> {
-            UUID newKey = carts.countByAnonymousKey(key) > 0 ? UUID.randomUUID() : key;
-            return carts.save(new Cart(newKey, users.getReferenceById(SINGLE_USER_ID)));
-        });
+    private Cart activeCart() {
+        return carts.findActiveByUser(currentUser.currentUserId()).orElseGet(() ->
+                carts.save(new Cart(UUID.randomUUID(), currentUser.currentUser())));
     }
 
     @Transactional @Override
-    public CartResponse getActiveCart(UUID key) {
-        if (key == null) throw new IllegalArgumentException("Identificativo carrello non valido");
-        return map(activeCart(key), true);
+    public CartResponse getActiveCart() {
+        return map(activeCart());
     }
 
     @Transactional @Override
-    public CartResponse addItem(UUID key, AddCartItemRequest req) {
+    public CartResponse addItem(AddCartItemRequest req) {
         if (req == null || req.productId() == null || req.productId() < 1 || req.quantity() == null || req.quantity() < 1)
             throw new IllegalArgumentException("Prodotto e quantità positiva obbligatori");
-        Product product = parseProduct(catalog.getProductXml(req.productId()), req.productId());
+        CatalogProduct product = CatalogProductReader.read(catalog.getProductXml(req.productId()), req.productId());
         if (!product.available()) throw new IllegalArgumentException("Prodotto non disponibile: non è stato aggiunto al carrello");
-        Cart cart = activeCart(key);
+        Cart cart = activeCart();
         CartItem item = cart.getItems().stream().filter(i -> i.getProductId().equals(req.productId())).findFirst().orElse(null);
         long requestedQuantity = item == null ? req.quantity() : (long) item.getQuantity() + req.quantity();
         if (requestedQuantity > product.stockQuantity())
@@ -1350,78 +1357,52 @@ public class CartServiceImpl implements CartService {
             if (requestedQuantity > Integer.MAX_VALUE) throw new IllegalArgumentException("Quantità non valida");
             item.setQuantity((int) requestedQuantity);
         }
-        return map(carts.save(cart), true);
+        return map(carts.save(cart));
     }
 
     @Transactional @Override
-    public CartResponse updateItem(UUID key, long productId, UpdateCartItemRequest req) {
+    public CartResponse updateItem(long productId, UpdateCartItemRequest req) {
         if (req == null || req.quantity() == null || req.quantity() < 1)
             throw new IllegalArgumentException("La quantità deve essere almeno 1");
-        Product product = parseProduct(catalog.getProductXml(productId), productId);
+        CatalogProduct product = CatalogProductReader.read(catalog.getProductXml(productId), productId);
         if (!product.available()) throw new IllegalArgumentException("Prodotto non disponibile: quantità non aggiornata");
         if (req.quantity() > product.stockQuantity())
             throw new IllegalArgumentException("Quantità richiesta superiore alla disponibilità (" + product.stockQuantity() + " disponibili)");
-        Cart cart = activeCart(key);
+        Cart cart = activeCart();
         CartItem item = cart.getItems().stream().filter(x -> x.getProductId() == productId).findFirst()
                 .orElseThrow(() -> new NotFoundException("Prodotto non presente nel carrello"));
         item.refreshSnapshot(product.name(), product.price(), product.image());
         item.setQuantity(req.quantity());
-        return map(carts.save(cart), true);
+        return map(carts.save(cart));
     }
 
     @Transactional @Override
-    public UUID removeItem(UUID key, long productId) {
-        Cart cart = activeCart(key);
+    public void removeItem(long productId) {
+        Cart cart = activeCart();
         CartItem item = cart.getItems().stream().filter(x -> x.getProductId() == productId).findFirst()
                 .orElseThrow(() -> new NotFoundException("Prodotto non presente nel carrello"));
         cart.removeItem(item);
-        return carts.save(cart).getAnonymousKey();
+        carts.save(cart);
     }
 
-    private CartResponse map(Cart cart, boolean refresh) {
+    private CartResponse map(Cart cart) {
         var items = cart.getItems().stream().map(item -> {
             boolean available = false;
-            if (refresh) {
-                try {
-                    Product product = parseProduct(catalog.getProductXml(item.getProductId()), item.getProductId());
-                    item.refreshSnapshot(product.name(), product.price(), product.image());
-                    available = product.available();
-                } catch (NotFoundException ignored) {
-                    available = false;
-                }
+            try {
+                CatalogProduct product = CatalogProductReader.read(catalog.getProductXml(item.getProductId()), item.getProductId());
+                item.refreshSnapshot(product.name(), product.price(), product.image());
+                available = product.available();
+            } catch (NotFoundException ignored) {
+                available = false;
             }
             return new CartItemResponse(item.getProductId(), item.getProductName(), item.getUnitPrice(),
                     item.getImage(), item.getQuantity(),
                     item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())), available);
         }).toList();
         BigDecimal total = items.stream().map(CartItemResponse::lineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new CartResponse(cart.getAnonymousKey(), items, total);
+        return new CartResponse(items, total);
     }
-
-    private Product parseProduct(String xml, long id) {
-        try {
-            CatalogProductXml product = CatalogProductXmlReader.findProduct(xml, id);
-            if (product == null) throw new NotFoundException("Prodotto non trovato");
-            long productId = Long.parseLong(required(product.getId()));
-            return new Product(productId, required(product.getName()),
-                    new BigDecimal(required(product.getPrice())), required(product.getImage()),
-                    "Disponibile".equalsIgnoreCase(required(product.getAvailability())),
-                    product.getStockQuantity());
-        } catch (NotFoundException e) {
-            throw e;
-        } catch (JAXBException | IllegalArgumentException | NullPointerException e) {
-            throw new CatalogUnavailableException("Risposta XML del catalogo non valida", e);
-        }
-    }
-
-    private static String required(String value) {
-        if (value == null) throw new IllegalArgumentException("Campo XML obbligatorio mancante");
-        return value;
-    }
-
-    private record Product(long id, String name, BigDecimal price, String image, boolean available, int stockQuantity) { }
 }
-
 ```
 
 **Spiegazione metodi:** activeCart, getActiveCart, addItem (con controllo stock), updateItem, removeItem, map, parseProduct.
@@ -1433,7 +1414,6 @@ package com.shop404.cartorders.repository;
 
 import com.shop404.cartorders.entity.Cart;
 import java.util.Optional;
-import java.util.UUID;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -1444,21 +1424,18 @@ import org.springframework.data.repository.query.Param;
 public interface CartRepository extends JpaRepository<Cart, Long> {
 
     @EntityGraph(attributePaths = "items")
-    @Query("select c from Cart c where c.anonymousKey = :key and c.status = 'ACTIVE'")
-    Optional<Cart> findActiveByKey(@Param("key") UUID key);
+    @Query("select c from Cart c where c.user.id = :userId and c.status = 'ACTIVE'")
+    Optional<Cart> findActiveByUser(@Param("userId") Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = "items")
-    @Query("select c from Cart c where c.anonymousKey = :key and c.status = 'ACTIVE'")
-    Optional<Cart> findActiveByKeyForCheckout(@Param("key") UUID key);
-
-    @Query("select count(c) from Cart c where c.anonymousKey = :key")
-    long countByAnonymousKey(@Param("key") UUID key);
+    @Query("select c from Cart c where c.user.id = :userId and c.status = 'ACTIVE'")
+    Optional<Cart> findActiveByUserForCheckout(@Param("userId") Long userId);
 }
 
 ```
 
-**Spiegazione:** JPA repository con findActiveByKey, findActiveByKeyForCheckout (lock), countByAnonymousKey.
+**Spiegazione:** JPA repository con findActiveByUser e findActiveByUserForCheckout (lock) sul carrello ACTIVE dell'utente corrente.
 
 #### `Cart.java`
 
@@ -1702,21 +1679,12 @@ $(document).ready(function () {
     var stato = $('#checkout-messaggio').removeClass('checkout-messaggio-errore')
       .text('Stiamo registrando il tuo ordine.')
       .prop('hidden', false);
-    var apiBaseUrl = ($('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog').replace(/\/catalog\/?$/, '');
-    $.ajax({
-      url: apiBaseUrl + '/checkout',
-      method: 'POST',
-      dataType: 'xml',
-      headers: { 'X-Cart-Id': getCartId() }
-    })
-      .done(function (xml, textStatus, xhr) {
-        var newCartId = xhr.getResponseHeader('X-Cart-Id');
-        if (newCartId) setCartId(newCartId);
-        var ordine = new XMLSerializer().serializeToString(xml);
-        sessionStorage.setItem('shop404-last-order', ordine);
-        var id = $(xml).find('ordine').first().attr('id');
-        window.location.href = id ? 'conferma.html?id=' + encodeURIComponent(id) : 'conferma.html';
-      })
+    $.post(apiBaseUrl + '/checkout', function (xml) {
+      var ordine = new XMLSerializer().serializeToString(xml);
+      sessionStorage.setItem('shop404-last-order', ordine);
+      var id = $(xml).find('ordine').first().attr('id');
+      window.location.href = id ? 'conferma.html?id=' + encodeURIComponent(id) : 'conferma.html';
+    }, 'xml')
       .fail(function (xhr) {
         var messaggio = $(xhr.responseXML).find('messaggio').first().text() || 'Impossibile completare l’ordine. Riprova.';
         pulsante.prop('disabled', false).text('Concludi ordine');
@@ -1729,10 +1697,9 @@ $(document).ready(function () {
       });
   });
 });
-
 ```
 
-**Spiegazione:** POST /api/checkout con header X-Cart-Id, salva ordine in sessionStorage, redirige conferma.
+**Spiegazione:** POST /api/checkout via $.post, salva ordine in sessionStorage, redirige conferma. Nessun ID carrello lato frontend.
 
 #### `CheckoutController.java`
 
@@ -1742,12 +1709,10 @@ package com.shop404.cartorders.controller;
 import com.shop404.cartorders.dto.response.OrderResponse;
 import com.shop404.cartorders.service.CheckoutService;
 import com.shop404.cartorders.xml.OrderXmlWriter;
-import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -1755,7 +1720,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/checkout")
 @CrossOrigin(origins = "${shop404.frontend.origin:http://localhost:8080}", allowCredentials = "false")
 public class CheckoutController {
-    private static final String CART_HEADER = "X-Cart-Id";
     private final CheckoutService checkoutService;
     private final OrderXmlWriter writer;
 
@@ -1765,29 +1729,14 @@ public class CheckoutController {
     }
 
     @PostMapping(produces = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<String> checkout(@RequestHeader(value = CART_HEADER, required = false) String cartId) {
-        UUID oldKey = parse(cartId);
-        UUID next = UUID.randomUUID();
-        OrderResponse order = checkoutService.checkout(oldKey, next);
-        return ResponseEntity.ok()
-                .contentType(com.shop404.cartorders.xml.JaxbXmlCodec.APPLICATION_XML_UTF8)
-                .header("X-Cart-Id", next.toString())
-                .body(writer.toXml(order));
-    }
-
-    private UUID parse(String key) {
-        if (key == null || key.isBlank()) throw new IllegalArgumentException("Header X-Cart-Id mancante");
-        try {
-            return UUID.fromString(key);
-        } catch (Exception e) {
-            throw new IllegalArgumentException("Header X-Cart-Id non valido");
-        }
+    public ResponseEntity<String> checkout() {
+        OrderResponse order = checkoutService.checkout();
+        return XmlResponses.ok(writer.toXml(order));
     }
 }
-
 ```
 
-**Spiegazione metodi:** checkout() genera next UUID, chiama service, ritorna ordine XML con header X-Cart-Id=new; parse().
+**Spiegazione metodi:** checkout() chiama il service e restituisce l'ordine XML; il nuovo carrello attivo viene creato nel service.
 
 #### `CheckoutService.java`
 
@@ -1795,11 +1744,10 @@ public class CheckoutController {
 package com.shop404.cartorders.service;
 
 import com.shop404.cartorders.dto.response.OrderResponse;
-import java.util.UUID;
 
 /** Checkout use-case contract. */
 public interface CheckoutService {
-    OrderResponse checkout(UUID anonymousKey, UUID nextAnonymousKey);
+    OrderResponse checkout();
 }
 
 ```
@@ -1819,17 +1767,15 @@ import com.shop404.cartorders.entity.CartItem;
 import com.shop404.cartorders.entity.Order;
 import com.shop404.cartorders.entity.OrderItem;
 import com.shop404.cartorders.entity.User;
-import com.shop404.cartorders.exception.CatalogUnavailableException;
 import com.shop404.cartorders.exception.NotFoundException;
 import com.shop404.cartorders.repository.CartRepository;
 import com.shop404.cartorders.repository.OrderRepository;
-import com.shop404.cartorders.repository.UserRepository;
 import com.shop404.cartorders.service.CheckoutService;
+import com.shop404.cartorders.service.CurrentUserProvider;
 import com.shop404.cartorders.service.ProductCatalogClient;
-import com.shop404.cartorders.xml.CatalogProductXml;
-import com.shop404.cartorders.xml.CatalogProductXmlReader;
+import com.shop404.cartorders.xml.CatalogProductReader;
+import com.shop404.cartorders.xml.CatalogProductReader.CatalogProduct;
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -1842,31 +1788,30 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CheckoutServiceImpl implements CheckoutService {
     private static final Logger log = LoggerFactory.getLogger(CheckoutServiceImpl.class);
-    private static final long SINGLE_USER_ID = 1L;
     private final CartRepository carts;
     private final OrderRepository orders;
-    private final UserRepository users;
     private final ProductCatalogClient catalog;
-    @PersistenceContext private EntityManager entityManager;
+    private final CurrentUserProvider currentUser;
+    private final EntityManager entityManager;
 
-    public CheckoutServiceImpl(CartRepository carts, OrderRepository orders, UserRepository users,
-                               ProductCatalogClient catalog) {
+    public CheckoutServiceImpl(CartRepository carts, OrderRepository orders, ProductCatalogClient catalog,
+                               CurrentUserProvider currentUser, EntityManager entityManager) {
         this.carts = carts;
         this.orders = orders;
-        this.users = users;
         this.catalog = catalog;
+        this.currentUser = currentUser;
+        this.entityManager = entityManager;
     }
 
     @Transactional
-    @Override public OrderResponse checkout(UUID key, UUID nextKey) {
-        if (key == null || nextKey == null || key.equals(nextKey)) throw new IllegalArgumentException("Identificativo carrello non valido");
-        Cart cart = carts.findActiveByKeyForCheckout(key).orElseThrow(() -> new NotFoundException("Carrello non trovato"));
+    @Override public OrderResponse checkout() {
+        Cart cart = carts.findActiveByUserForCheckout(currentUser.currentUserId()).orElseThrow(() -> new NotFoundException("Carrello non trovato"));
         if (cart.getItems().isEmpty()) throw new IllegalArgumentException("Il carrello è vuoto");
 
         var unavailable = new ArrayList<Long>();
         for (CartItem item : cart.getItems()) {
             try {
-                ProductSnapshot current = readProduct(catalog.getProductXml(item.getProductId()), item.getProductId());
+                CatalogProduct current = CatalogProductReader.read(catalog.getProductXml(item.getProductId()), item.getProductId());
                 if (!current.available()) unavailable.add(item.getProductId());
                 else item.refreshSnapshot(current.name(), current.price(), current.image());
             } catch (NotFoundException e) {
@@ -1887,63 +1832,39 @@ public class CheckoutServiceImpl implements CheckoutService {
         // Lo stock è già stato decrementato in un database separato: se il salvataggio
         // locale fallisce, compensazione best-effort prima del rollback della transazione JPA.
         try {
-            User user = users.getReferenceById(SINGLE_USER_ID);
+            User user = currentUser.currentUser();
             BigDecimal total = cart.getItems().stream()
                     .map(item -> item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
-            Order order = new Order(key, total, user);
+            Order order = new Order(cart.getAnonymousKey(), total, user);
             for (CartItem item : cart.getItems()) {
                 order.addItem(new OrderItem(item.getProductId(), item.getProductName(), item.getUnitPrice(),
                         item.getImage(), item.getQuantity()));
             }
             Order saved = orders.save(order);
-            if (entityManager != null) entityManager.refresh(saved);
+            entityManager.refresh(saved);
             cart.getItems().clear();
             cart.setStatus("CHECKED_OUT");
             carts.save(cart);
-            carts.save(new Cart(nextKey, user));
+            carts.save(new Cart(UUID.randomUUID(), user));
             return map(saved);
         } catch (RuntimeException | Error e) {
             try {
                 catalog.releaseStock(reserved);
             } catch (RuntimeException releaseError) {
-                log.error("Compensazione dello stock non riuscita per il carrello {}", key, releaseError);
+                log.error("Compensazione dello stock non riuscita per il carrello {}", cart.getAnonymousKey(), releaseError);
                 e.addSuppressed(releaseError);
             }
             throw e;
         }
     }
 
-    private ProductSnapshot readProduct(String xml, long expectedId) {
-        try {
-            CatalogProductXml product = CatalogProductXmlReader.findProduct(xml, expectedId);
-            if (product == null) throw new IllegalArgumentException("Prodotto non trovato nel catalogo");
-            long id = Long.parseLong(required(product.getId()));
-            if (id != expectedId) throw new IllegalArgumentException("ID prodotto non coerente");
-            String availability = required(product.getAvailability());
-            return new ProductSnapshot(required(product.getName()),
-                    new BigDecimal(required(product.getPrice())),
-                    required(product.getImage()), "Disponibile".equalsIgnoreCase(availability));
-        } catch (Exception e) {
-            throw new CatalogUnavailableException("Risposta XML del catalogo non valida", e);
-        }
-    }
-
-    private static String required(String value) {
-        if (value == null) throw new IllegalArgumentException("Campo XML obbligatorio mancante");
-        return value;
-    }
-
     private OrderResponse map(Order order) {
         var items = order.getItems().stream().map(item -> new OrderItemResponse(item.getProductId(),
                 item.getProductName(), item.getUnitPrice(), item.getImage(), item.getQuantity(), item.getLineTotal())).toList();
-        return new OrderResponse(order.getId(), order.getAnonymousKey(), order.getCreatedAt(), order.getStatus(),
-                order.getTotal(), items);
+        return new OrderResponse(order.getId(), order.getCreatedAt(), order.getStatus(), order.getTotal(), items);
     }
-
-    private record ProductSnapshot(String name, BigDecimal price, String image, boolean available) { }
 }
-
 ```
 
 **Spiegazione metodi:** checkout() transazionale con lock, verifica disponibilità, reservation stock atomica, crea ordine, compensa con releaseStock in catch; readProduct, map.
@@ -2129,27 +2050,17 @@ public class OrderItem {
 
 ```javascript
 $(function () {
-  var apiBaseUrl = ($('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog').replace(/\/catalog\/?$/, '');
   var stato = $('#stato-ordini');
   var elenco = $('#elenco-ordini');
 
-  // UUID fixo single-user:.functions across diversi origins
-  function getCartId() {
-    return '00000000-0000-4000-8000-000000000001';
-  }
-
   function aggiornaContatoreCarrello() {
-    $.ajax({
-      url: apiBaseUrl + '/cart',
-      dataType: 'xml',
-      headers: { 'X-Cart-Id': getCartId() }
-    }).done(function (xml) {
+    $.get(apiBaseUrl + '/cart', function (xml) {
       var totale = 0;
       $(xml).find('carrello > elemento').each(function () {
         totale += parseInt($(this).find('quantita').text(), 10) || 0;
       });
       $('#contatore-carrello').text(totale);
-    });
+    }, 'xml');
   }
 
   aggiornaContatoreCarrello();
@@ -2159,11 +2070,7 @@ $(function () {
     stato.removeClass('ordini-stato-errore').text('Caricamento dello storico ordini...').show();
     elenco.empty();
 
-    $.ajax({
-      url: apiBaseUrl + '/orders',
-      method: 'GET',
-      dataType: 'xml'
-    }).done(function (xml) {
+    $.get(apiBaseUrl + '/orders', function (xml) {
       var ordini = $(xml).find('ordini > ordine');
       stato.hide();
 
@@ -2175,7 +2082,7 @@ $(function () {
       ordini.each(function () {
         elenco.append(creaSchedaOrdine($(this)));
       });
-    }).fail(function (xhr) {
+    }, 'xml').fail(function (xhr) {
       var messaggio = messaggioErrore(xhr);
       stato.empty()
         .addClass('ordini-stato-errore')
@@ -2249,7 +2156,6 @@ $(function () {
         method: 'POST',
         contentType: 'application/json',
         dataType: 'xml',
-        headers: { 'X-Cart-Id': getCartId() },
         data: JSON.stringify({ productId: idProdotto, quantity: quantita })
       }).done(function () {
         feedback.text('Aggiunto al carrello.');
@@ -2269,13 +2175,6 @@ $(function () {
     return xhr.responseXML ? $(xhr.responseXML).find('messaggio').first().text().trim() : '';
   }
 });
-
-function formattaPrezzo(valore) {
-  var prezzo = Number(valore);
-  return Number.isFinite(prezzo)
-    ? prezzo.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })
-    : '—';
-}
 
 function formattaData(valore) {
   var parti = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec((valore || '').trim());
@@ -2306,7 +2205,6 @@ function formattaStato(valore) {
   var stato = (valore || '').trim();
   return stati[stato.toUpperCase()] || stato || 'Stato non disponibile';
 }
-
 ```
 
 **Spiegazione:** caricaOrdini, creaSchedaOrdine, creaRigaProdotto con pulsante aggiungi al carrello, aggiornaContatoreCarrello.
@@ -2378,10 +2276,10 @@ function formattaStato(valore) {
   </footer>
 
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-  <script src="js/ordini.js?v=20261224-1826"></script>
+  <script src="js/common.js?v=20261227-1616"></script>
+  <script src="js/ordini.js?v=20261227-1616"></script>
 </body>
 </html>
-
 ```
 
 **Spiegazione:** Pagina storico ordini con icona carrello e card ordini.
@@ -2394,7 +2292,6 @@ package com.shop404.cartorders.controller;
 import com.shop404.cartorders.dto.response.OrderResponse;
 import com.shop404.cartorders.exception.NotFoundException;
 import com.shop404.cartorders.service.OrderService;
-import com.shop404.cartorders.xml.JaxbXmlCodec;
 import com.shop404.cartorders.xml.OrderXmlWriter;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -2417,19 +2314,16 @@ public class OrderController {
 
     @GetMapping(produces = MediaType.APPLICATION_XML_VALUE)
     public ResponseEntity<String> all() {
-        return ResponseEntity.ok().contentType(JaxbXmlCodec.APPLICATION_XML_UTF8)
-                .body(writer.toHistoryXml(orderService.findAll()));
+        return XmlResponses.ok(writer.toHistoryXml(orderService.findAll()));
     }
 
     @GetMapping(value = "/{orderId}", produces = MediaType.APPLICATION_XML_VALUE)
     public ResponseEntity<String> byId(@PathVariable long orderId) {
         OrderResponse order = orderService.findById(orderId)
                 .orElseThrow(() -> new NotFoundException("Ordine non trovato"));
-        return ResponseEntity.ok().contentType(JaxbXmlCodec.APPLICATION_XML_UTF8)
-                .body(writer.toXml(order));
+        return XmlResponses.ok(writer.toXml(order));
     }
 }
-
 ```
 
 **Spiegazione metodi:** all() GET /api/orders, byId() GET /api/orders/{id}; allowCredentials=false.
@@ -2458,21 +2352,39 @@ public interface OrderService {
 ```java
 package com.shop404.cartorders.service.impl;
 
+import com.shop404.cartorders.dto.response.OrderItemResponse;
 import com.shop404.cartorders.dto.response.OrderResponse;
+import com.shop404.cartorders.entity.Order;
+import com.shop404.cartorders.repository.OrderRepository;
 import com.shop404.cartorders.service.OrderService;
-import org.springframework.stereotype.Service;
-import com.shop404.cartorders.repository.OrderRepository; import com.shop404.cartorders.entity.Order; import com.shop404.cartorders.dto.response.OrderItemResponse;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.stereotype.Service;
 
 @Service
 public class OrderServiceImpl implements OrderService {
-    private final OrderRepository orders; public OrderServiceImpl(OrderRepository orders){this.orders=orders;}
-    @Override public List<OrderResponse> findAll(){return orders.findAllByOrderByCreatedAtDesc().stream().map(this::map).toList();}
-    @Override public Optional<OrderResponse> findById(long id){return orders.findById(id).map(this::map);}
-    private OrderResponse map(Order o){var items=o.getItems().stream().map(i->new OrderItemResponse(i.getProductId(),i.getProductName(),i.getUnitPrice(),i.getImage(),i.getQuantity(),i.getLineTotal())).toList();return new OrderResponse(o.getId(),o.getAnonymousKey(),o.getCreatedAt(),o.getStatus(),o.getTotal(),items);}
-}
+    private final OrderRepository orders;
 
+    public OrderServiceImpl(OrderRepository orders) {
+        this.orders = orders;
+    }
+
+    @Override
+    public List<OrderResponse> findAll() {
+        return orders.findAllByOrderByCreatedAtDesc().stream().map(this::map).toList();
+    }
+
+    @Override
+    public Optional<OrderResponse> findById(long id) {
+        return orders.findById(id).map(this::map);
+    }
+
+    private OrderResponse map(Order order) {
+        var items = order.getItems().stream().map(item -> new OrderItemResponse(item.getProductId(),
+                item.getProductName(), item.getUnitPrice(), item.getImage(), item.getQuantity(), item.getLineTotal())).toList();
+        return new OrderResponse(order.getId(), order.getCreatedAt(), order.getStatus(), order.getTotal(), items);
+    }
+}
 ```
 
 **Spiegazione metodi:** findAll (ordinati desc), findById, map.
@@ -2793,10 +2705,10 @@ public class Shop404CartOrdersApplication {
   </div>
 
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-  <script src="js/prodotti.js?v=20261224-1428"></script>
+  <script src="js/common.js?v=20261227-1616"></script>
+  <script src="js/prodotti.js?v=20261227-1616"></script>
 </body>
 </html>
-
 ```
 
 **Spiegazione:** Pagina principale catalogo.
@@ -2857,10 +2769,10 @@ public class Shop404CartOrdersApplication {
   </footer>
 
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-  <script src="js/conferma.js?v=20261224-1428"></script>
+  <script src="js/common.js?v=20261227-1616"></script>
+  <script src="js/conferma.js?v=20261227-1616"></script>
 </body>
 </html>
-
 ```
 
 **Spiegazione:** Pagina conferma ordine; conferma.js legge ordine da sessionStorage.
@@ -2910,10 +2822,8 @@ package com.shop404.cartorders.dto.response;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.UUID;
 
-public record CartResponse(UUID anonymousKey, List<CartItemResponse> items, BigDecimal total) { }
-
+public record CartResponse(List<CartItemResponse> items, BigDecimal total) { }
 ```
 
 **Spiegazione:** DTO response.
@@ -2940,11 +2850,9 @@ package com.shop404.cartorders.dto.response;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 
-public record OrderResponse(long id, UUID anonymousKey, LocalDateTime createdAt, String status,
+public record OrderResponse(long id, LocalDateTime createdAt, String status,
                             BigDecimal total, List<OrderItemResponse> items) { }
-
 ```
 
 **Spiegazione:** DTO response.
@@ -3189,6 +3097,49 @@ public class OrderXmlWriter {
 ```
 
 **Spiegazione:** Classe JAXB o codec XML.
+
+#### `xml/CatalogProductReader.java`
+
+```java
+package com.shop404.cartorders.xml;
+
+import com.shop404.cartorders.exception.CatalogUnavailableException;
+import com.shop404.cartorders.exception.NotFoundException;
+import jakarta.xml.bind.JAXBException;
+import java.math.BigDecimal;
+
+/** Legge e valida il dettaglio prodotto in XML restituito dal catalogo. */
+public final class CatalogProductReader {
+    private CatalogProductReader() { }
+
+    public static CatalogProduct read(String xml, long expectedId) {
+        try {
+            CatalogProductXml product = CatalogProductXmlReader.findProduct(xml, expectedId);
+            if (product == null) throw new NotFoundException("Prodotto non trovato");
+            long id = Long.parseLong(required(product.getId()));
+            if (id != expectedId) throw new IllegalArgumentException("ID prodotto non coerente");
+            String availability = required(product.getAvailability());
+            return new CatalogProduct(id, required(product.getName()),
+                    new BigDecimal(required(product.getPrice())), required(product.getImage()),
+                    "Disponibile".equalsIgnoreCase(availability), product.getStockQuantity());
+        } catch (NotFoundException e) {
+            throw e;
+        } catch (JAXBException | IllegalArgumentException | NullPointerException e) {
+            throw new CatalogUnavailableException("Risposta XML del catalogo non valida", e);
+        }
+    }
+
+    private static String required(String value) {
+        if (value == null) throw new IllegalArgumentException("Campo XML obbligatorio mancante");
+        return value;
+    }
+
+    public record CatalogProduct(long id, String name, BigDecimal price, String image,
+                                 boolean available, int stockQuantity) { }
+}
+```
+
+**Spiegazione:** Lettura e validazione condivisa del dettaglio prodotto XML del catalogo, usata da `CartServiceImpl` e `CheckoutServiceImpl`.
 
 #### `xml/CatalogProductXml.java`
 

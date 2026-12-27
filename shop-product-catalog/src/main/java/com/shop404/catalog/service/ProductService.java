@@ -9,6 +9,7 @@ import java.util.Optional;
 /** Catalog use-case contract. */
 public interface ProductService {
     List<Product> findRandomActiveProducts(String category, int limit);
+    String normalizeCategory(String category);
     Optional<Product> findActiveProduct(long id);
     List<Category> findCategories();
     List<Product> findAllProducts();

@@ -103,7 +103,7 @@ public class ProductServiceImpl implements ProductService {
     private static boolean isDuplicateKey(java.sql.SQLIntegrityConstraintViolationException e) {
         return e.getErrorCode() == 1062 || "23000".equals(e.getSQLState());
     }
-    private String normalizeCategory(String category) {
+    @Override public String normalizeCategory(String category) {
         if (category == null || category.isBlank()) return null;
         String normalized = category.trim().toLowerCase(java.util.Locale.ROOT);
         if (findCategories().stream().noneMatch(c -> c.getName().equals(normalized))) throw new IllegalArgumentException("Categoria non valida");

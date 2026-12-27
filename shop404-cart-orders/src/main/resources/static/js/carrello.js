@@ -5,7 +5,7 @@ $(document).ready(function () {
 });
 
 function caricaCarrello() {
-  $.ajax({ url: cartApiBaseUrl, dataType: 'xml', headers: { 'X-Cart-Id': getCartId() } }).done(function (xml) {
+  $.get(cartApiBaseUrl, function (xml) {
     articoliCarrello = [];
 
     $(xml).find('carrello > elemento').each(function () {
@@ -22,7 +22,7 @@ function caricaCarrello() {
     });
 
     mostraCarrello();
-  }).fail(function () {
+  }, 'xml').fail(function () {
     articoliCarrello = [];
     $('#avviso-disponibilita').remove();
     $('#checkout').prop('disabled', true);
@@ -191,7 +191,6 @@ function aggiornamentoCarrello(articolo, nuovaQuantita) {
     method: 'PUT',
     contentType: 'application/json',
     dataType: 'xml',
-    headers: { 'X-Cart-Id': getCartId() },
     data: JSON.stringify({ quantity: nuovaQuantita })
   }).fail(function (xhr) {
     var messaggio = $(xhr.responseXML).find('messaggio').first().text();
@@ -203,8 +202,7 @@ function aggiornamentoCarrello(articolo, nuovaQuantita) {
 function rimuoviArticolo(articolo) {
   $.ajax({
     url: cartApiBaseUrl + '/items/' + encodeURIComponent(articolo.id),
-    method: 'DELETE',
-    headers: { 'X-Cart-Id': getCartId() }
+    method: 'DELETE'
   }).done(function () {
     articoliCarrello = $.grep(articoliCarrello, function (elemento) {
       return elemento.id !== articolo.id;

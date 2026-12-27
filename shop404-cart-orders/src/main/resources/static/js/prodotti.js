@@ -1,22 +1,11 @@
 var prodottiCorrenti = [];
 var versioneRichiestaCatalogo = 0;
 var catalogApiBaseUrl = $('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog';
-var apiBaseUrl = catalogApiBaseUrl.replace(/\/catalog\/?$/, '');
 var catalogImageBaseUrl = $('meta[name="catalog-image-base-url"]').attr('content')
   || window.location.origin + '/images';
 var cartApiBaseUrl = apiBaseUrl + '/cart';
 var timerNotificaCarrello;
 
-// UUID fixo per single-user system:.functions across diversi origins (localhost/127.0.0.1)
-var DEFAULT_CART_ID = '00000000-0000-4000-8000-000000000001';
-
-function getCartId() {
-  return DEFAULT_CART_ID;
-}
-
-function setCartId(id) {
-  // No-op: con UUID fixo non serve aggiornare localStorage
-}
 function immagineUrl(value) {
   if (!value) return value;
   var imageName = value.match(/^\/?(?:api\/catalog\/)?images\/([^/?#]+)$/)
@@ -361,10 +350,6 @@ function creaCard(prodotto) {
   return card;
 }
 
-function formattaPrezzo(prezzo) {
-  return prezzo.toFixed(2).replace('.', ',') + ' €';
-}
-
 function apriModale(prodotto) {
   var contenuto = $('#contenuto-modale');
 
@@ -416,11 +401,8 @@ function aggiungiAlCarrello(prodotto, pulsante) {
     method: 'POST',
     contentType: 'application/json',
     dataType: 'xml',
-    headers: { 'X-Cart-Id': getCartId() },
     data: JSON.stringify({ productId: Number(prodotto.id), quantity: 1 })
-  }).done(function (data, textStatus, xhr) {
-    var newCartId = xhr.getResponseHeader('X-Cart-Id');
-    if (newCartId) setCartId(newCartId);
+  }).done(function () {
     aggiornaContatoreCarrello();
     window.alert('Aggiunto al carrello: ' + prodotto.nome + '.');
   }).fail(function (xhr) {
@@ -457,7 +439,7 @@ function mostraNotificaCarrello(messaggio, errore) {
 }
 
 function aggiornaContatoreCarrello() {
-  $.ajax({ url: cartApiBaseUrl, dataType: 'xml', headers: { 'X-Cart-Id': getCartId() } }).done(function (xml) {
+  $.get(cartApiBaseUrl, function (xml) {
     var totaleArticoli = 0;
 
     $(xml).find('carrello > elemento').each(function () {
@@ -465,5 +447,5 @@ function aggiornaContatoreCarrello() {
     });
 
     $('#contatore-carrello').text(totaleArticoli);
-  });
+  }, 'xml');
 }

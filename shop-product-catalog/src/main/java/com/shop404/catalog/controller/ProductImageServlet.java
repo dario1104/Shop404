@@ -1,5 +1,6 @@
 package com.shop404.catalog.controller;
 
+import com.shop404.catalog.util.ImageStorage;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -7,7 +8,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -34,7 +34,7 @@ public class ProductImageServlet extends HttpServlet {
     }
 
     private void serveUploaded(String name, HttpServletResponse response) throws IOException {
-        Path root = Paths.get(System.getProperty("catalina.base"), "shop404-product-images").toAbsolutePath().normalize();
+        Path root = ImageStorage.uploadDirectory();
         Path image = root.resolve(name).normalize();
         if (!image.startsWith(root) || !Files.isRegularFile(image)) {
             CategoriesXmlServlet.sendXmlError(response, 404, "Immagine non trovata");

@@ -10,7 +10,7 @@ import com.shop404.cartorders.dto.request.AddCartItemRequest;
 import com.shop404.cartorders.dto.request.UpdateCartItemRequest;
 import com.shop404.cartorders.exception.NotFoundException;
 import com.shop404.cartorders.repository.CartRepository;
-import com.shop404.cartorders.repository.UserRepository;
+import com.shop404.cartorders.service.CurrentUserProvider;
 import com.shop404.cartorders.service.ProductCatalogClient;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -19,8 +19,8 @@ import org.mockito.Mockito;
 class CartServiceImplTest {
     private final CartRepository carts = Mockito.mock(CartRepository.class);
     private final ProductCatalogClient catalog = Mockito.mock(ProductCatalogClient.class);
-    private final UserRepository users = Mockito.mock(UserRepository.class);
-    private final CartServiceImpl service = new CartServiceImpl(carts, catalog, users);
+    private final CurrentUserProvider currentUser = Mockito.mock(CurrentUserProvider.class);
+    private final CartServiceImpl service = new CartServiceImpl(carts, catalog, currentUser);
 
     @Test
     void doesNotAddProductWhenCatalogReportsItUnavailable() {
@@ -30,10 +30,10 @@ class CartServiceImplTest {
                 """);
 
         assertThrows(IllegalArgumentException.class,
-                () -> service.addItem(UUID.randomUUID(), new AddCartItemRequest(42L, 1)));
+                () -> service.addItem(new AddCartItemRequest(42L, 1)));
 
         verify(catalog).getProductXml(42L);
-        verifyNoInteractions(carts, users);
+        verifyNoInteractions(carts, currentUser);
     }
 
     @Test
@@ -41,9 +41,9 @@ class CartServiceImplTest {
         when(catalog.getProductXml(42L)).thenThrow(new NotFoundException("Prodotto non trovato"));
 
         assertThrows(NotFoundException.class,
-                () -> service.addItem(UUID.randomUUID(), new AddCartItemRequest(42L, 1)));
+                () -> service.addItem(new AddCartItemRequest(42L, 1)));
 
-        verifyNoInteractions(carts, users);
+        verifyNoInteractions(carts, currentUser);
     }
 
     @Test
@@ -54,10 +54,10 @@ class CartServiceImplTest {
                 """);
 
         assertThrows(IllegalArgumentException.class,
-                () -> service.updateItem(UUID.randomUUID(), 42L, new UpdateCartItemRequest(3)));
+                () -> service.updateItem(42L, new UpdateCartItemRequest(3)));
 
         verify(catalog).getProductXml(42L);
-        verifyNoInteractions(carts, users);
+        verifyNoInteractions(carts, currentUser);
     }
 
     @Test
@@ -68,12 +68,13 @@ class CartServiceImplTest {
                 new java.math.BigDecimal("10.00"), "/images/vecchio.jpg", 1));
         when(catalog.getProductXml(42L)).thenReturn("""
                 <prodotto><id>42</id><nome>Nuovo nome</nome><prezzo>12.50</prezzo>
-                <immagine>/images/nuovo.jpg</immagine><disponibilita>Disponibile</disponibilita></prodotto>
+                <immagine>/images/nuovo.jpg</immagine><disponibilita>Disponibile</disponibilita><stockQuantity>10</stockQuantity></prodotto>
                 """);
-        when(carts.findActiveByKey(key)).thenReturn(java.util.Optional.of(cart));
+        when(currentUser.currentUserId()).thenReturn(1L);
+        when(carts.findActiveByUser(1L)).thenReturn(java.util.Optional.of(cart));
         org.mockito.Mockito.when(carts.save(cart)).thenReturn(cart);
 
-        var result = service.updateItem(key, 42L, new UpdateCartItemRequest(3));
+        var result = service.updateItem(42L, new UpdateCartItemRequest(3));
 
         assertEquals(1, result.items().size());
         assertEquals(3, result.items().get(0).quantity());

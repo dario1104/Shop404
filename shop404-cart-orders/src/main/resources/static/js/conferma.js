@@ -1,5 +1,4 @@
 $(function () {
-  var apiBaseUrl = ($('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog').replace(/\/catalog\/?$/, '');
   var id = new URLSearchParams(window.location.search).get('id');
   var dati = sessionStorage.getItem('shop404-last-order');
   sessionStorage.removeItem('shop404-last-order');
@@ -47,7 +46,7 @@ function mostraOrdine(ordine) {
 
   var riepilogo = $('<div>').addClass('conferma-totale').appendTo(contenitore);
   $('<span>').text('Totale ordine').appendTo(riepilogo);
-  $('<strong>').text(formattaPrezzoConferma(totale)).appendTo(riepilogo);
+  $('<strong>').text(formattaPrezzo(totale)).appendTo(riepilogo);
 
   var elementi = $(ordine).find('elementi > elemento');
   if (elementi.length) {
@@ -64,7 +63,7 @@ function mostraOrdine(ordine) {
       $('<strong>').text(nome || 'Prodotto').appendTo(descrizione);
       $('<span>').text('Quantità: ' + (quantita || '—')).appendTo(descrizione);
       $('<strong>').addClass('conferma-subtotale')
-        .text(formattaPrezzoConferma(subtotale))
+        .text(formattaPrezzo(subtotale))
         .appendTo(riga);
     });
   } else {
@@ -76,8 +75,4 @@ function mostraOrdine(ordine) {
 
 function mostraErroreConferma(messaggio) {
   $('#conferma-ordine').empty().addClass('conferma-errore').text(messaggio);
-}
-
-function formattaPrezzoConferma(valore) {
-  return Number(valore || 0).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
 }

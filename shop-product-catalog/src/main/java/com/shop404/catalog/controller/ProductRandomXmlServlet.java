@@ -18,7 +18,7 @@ public class ProductRandomXmlServlet extends HttpServlet {
         try {
             if (category == null || category.isBlank()) { CategoriesXmlServlet.sendXmlError(response, 400, "Specificare la categoria"); return; }
             if (requestedLimit != null) limit = Integer.parseInt(requestedLimit);
-            String normalizedCategory = category.trim().toLowerCase(java.util.Locale.ROOT);
+            String normalizedCategory = productService.normalizeCategory(category);
             String xml = productXmlService.productsXml(normalizedCategory, productService.findRandomActiveProducts(normalizedCategory, limit));
             CategoriesXmlServlet.sendXml(response, xml);
         } catch (IllegalArgumentException e) {

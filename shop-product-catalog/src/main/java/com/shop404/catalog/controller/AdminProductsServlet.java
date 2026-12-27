@@ -4,6 +4,7 @@ import com.shop404.catalog.exception.CatalogException;
 import com.shop404.catalog.model.Product;
 import com.shop404.catalog.service.ProductService;
 import com.shop404.catalog.service.impl.ProductServiceImpl;
+import com.shop404.catalog.util.ImageStorage;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
@@ -17,7 +18,6 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.UUID;
@@ -186,19 +186,13 @@ public class AdminProductsServlet extends HttpServlet {
             case "gif" -> "gif";
             default -> throw new IllegalArgumentException("Formato immagine non supportato: usa PNG, JPEG o GIF");
         };
-        Path directory = imagesDirectory();
+        Path directory = ImageStorage.uploadDirectory();
         Files.createDirectories(directory);
         String filename = UUID.randomUUID() + "." + extension;
         Path target = directory.resolve(filename).normalize();
         if (!target.startsWith(directory)) throw new IllegalArgumentException("Nome immagine non valido");
         Files.write(target, bytes);
         return target;
-    }
-
-    private static Path imagesDirectory() {
-        String base = System.getProperty("catalina.base");
-        if (base == null || base.isBlank()) throw new IllegalStateException("Directory immagini non configurata");
-        return Paths.get(base, "shop404-product-images").toAbsolutePath().normalize();
     }
 
     private void deleteReplacedUpload(String previousImage, String currentImage) {
@@ -208,7 +202,7 @@ public class AdminProductsServlet extends HttpServlet {
         else if (previousImage.startsWith("/images/")) name = previousImage.substring("/images/".length());
         if (name == null || !name.matches("[0-9a-fA-F-]{36}\\.(png|jpg|gif)")) return;
         try {
-            Path directory = imagesDirectory();
+            Path directory = ImageStorage.uploadDirectory();
             Path oldImage = directory.resolve(name).normalize();
             if (oldImage.startsWith(directory)) Files.deleteIfExists(oldImage);
         } catch (IOException | RuntimeException e) {

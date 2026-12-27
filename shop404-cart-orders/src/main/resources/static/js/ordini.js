@@ -1,25 +1,15 @@
 $(function () {
-  var apiBaseUrl = ($('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog').replace(/\/catalog\/?$/, '');
   var stato = $('#stato-ordini');
   var elenco = $('#elenco-ordini');
 
-  // UUID fixo single-user:.functions across diversi origins
-  function getCartId() {
-    return '00000000-0000-4000-8000-000000000001';
-  }
-
   function aggiornaContatoreCarrello() {
-    $.ajax({
-      url: apiBaseUrl + '/cart',
-      dataType: 'xml',
-      headers: { 'X-Cart-Id': getCartId() }
-    }).done(function (xml) {
+    $.get(apiBaseUrl + '/cart', function (xml) {
       var totale = 0;
       $(xml).find('carrello > elemento').each(function () {
         totale += parseInt($(this).find('quantita').text(), 10) || 0;
       });
       $('#contatore-carrello').text(totale);
-    });
+    }, 'xml');
   }
 
   aggiornaContatoreCarrello();
@@ -29,11 +19,7 @@ $(function () {
     stato.removeClass('ordini-stato-errore').text('Caricamento dello storico ordini...').show();
     elenco.empty();
 
-    $.ajax({
-      url: apiBaseUrl + '/orders',
-      method: 'GET',
-      dataType: 'xml'
-    }).done(function (xml) {
+    $.get(apiBaseUrl + '/orders', function (xml) {
       var ordini = $(xml).find('ordini > ordine');
       stato.hide();
 
@@ -45,7 +31,7 @@ $(function () {
       ordini.each(function () {
         elenco.append(creaSchedaOrdine($(this)));
       });
-    }).fail(function (xhr) {
+    }, 'xml').fail(function (xhr) {
       var messaggio = messaggioErrore(xhr);
       stato.empty()
         .addClass('ordini-stato-errore')
@@ -119,7 +105,6 @@ $(function () {
         method: 'POST',
         contentType: 'application/json',
         dataType: 'xml',
-        headers: { 'X-Cart-Id': getCartId() },
         data: JSON.stringify({ productId: idProdotto, quantity: quantita })
       }).done(function () {
         feedback.text('Aggiunto al carrello.');
@@ -139,13 +124,6 @@ $(function () {
     return xhr.responseXML ? $(xhr.responseXML).find('messaggio').first().text().trim() : '';
   }
 });
-
-function formattaPrezzo(valore) {
-  var prezzo = Number(valore);
-  return Number.isFinite(prezzo)
-    ? prezzo.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })
-    : '—';
-}
 
 function formattaData(valore) {
   var parti = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec((valore || '').trim());

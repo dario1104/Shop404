@@ -8,17 +8,15 @@ import com.shop404.cartorders.entity.CartItem;
 import com.shop404.cartorders.entity.Order;
 import com.shop404.cartorders.entity.OrderItem;
 import com.shop404.cartorders.entity.User;
-import com.shop404.cartorders.exception.CatalogUnavailableException;
 import com.shop404.cartorders.exception.NotFoundException;
 import com.shop404.cartorders.repository.CartRepository;
 import com.shop404.cartorders.repository.OrderRepository;
-import com.shop404.cartorders.repository.UserRepository;
 import com.shop404.cartorders.service.CheckoutService;
+import com.shop404.cartorders.service.CurrentUserProvider;
 import com.shop404.cartorders.service.ProductCatalogClient;
-import com.shop404.cartorders.xml.CatalogProductXml;
-import com.shop404.cartorders.xml.CatalogProductXmlReader;
+import com.shop404.cartorders.xml.CatalogProductReader;
+import com.shop404.cartorders.xml.CatalogProductReader.CatalogProduct;
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,31 +29,30 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CheckoutServiceImpl implements CheckoutService {
     private static final Logger log = LoggerFactory.getLogger(CheckoutServiceImpl.class);
-    private static final long SINGLE_USER_ID = 1L;
     private final CartRepository carts;
     private final OrderRepository orders;
-    private final UserRepository users;
     private final ProductCatalogClient catalog;
-    @PersistenceContext private EntityManager entityManager;
+    private final CurrentUserProvider currentUser;
+    private final EntityManager entityManager;
 
-    public CheckoutServiceImpl(CartRepository carts, OrderRepository orders, UserRepository users,
-                               ProductCatalogClient catalog) {
+    public CheckoutServiceImpl(CartRepository carts, OrderRepository orders, ProductCatalogClient catalog,
+                               CurrentUserProvider currentUser, EntityManager entityManager) {
         this.carts = carts;
         this.orders = orders;
-        this.users = users;
         this.catalog = catalog;
+        this.currentUser = currentUser;
+        this.entityManager = entityManager;
     }
 
     @Transactional
-    @Override public OrderResponse checkout(UUID key, UUID nextKey) {
-        if (key == null || nextKey == null || key.equals(nextKey)) throw new IllegalArgumentException("Identificativo carrello non valido");
-        Cart cart = carts.findActiveByKeyForCheckout(key).orElseThrow(() -> new NotFoundException("Carrello non trovato"));
+    @Override public OrderResponse checkout() {
+        Cart cart = carts.findActiveByUserForCheckout(currentUser.currentUserId()).orElseThrow(() -> new NotFoundException("Carrello non trovato"));
         if (cart.getItems().isEmpty()) throw new IllegalArgumentException("Il carrello è vuoto");
 
         var unavailable = new ArrayList<Long>();
         for (CartItem item : cart.getItems()) {
             try {
-                ProductSnapshot current = readProduct(catalog.getProductXml(item.getProductId()), item.getProductId());
+                CatalogProduct current = CatalogProductReader.read(catalog.getProductXml(item.getProductId()), item.getProductId());
                 if (!current.available()) unavailable.add(item.getProductId());
                 else item.refreshSnapshot(current.name(), current.price(), current.image());
             } catch (NotFoundException e) {
@@ -76,59 +73,36 @@ public class CheckoutServiceImpl implements CheckoutService {
         // Lo stock è già stato decrementato in un database separato: se il salvataggio
         // locale fallisce, compensazione best-effort prima del rollback della transazione JPA.
         try {
-            User user = users.getReferenceById(SINGLE_USER_ID);
+            User user = currentUser.currentUser();
             BigDecimal total = cart.getItems().stream()
                     .map(item -> item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
-            Order order = new Order(key, total, user);
+            Order order = new Order(cart.getAnonymousKey(), total, user);
             for (CartItem item : cart.getItems()) {
                 order.addItem(new OrderItem(item.getProductId(), item.getProductName(), item.getUnitPrice(),
                         item.getImage(), item.getQuantity()));
             }
             Order saved = orders.save(order);
-            if (entityManager != null) entityManager.refresh(saved);
+            entityManager.refresh(saved);
             cart.getItems().clear();
             cart.setStatus("CHECKED_OUT");
             carts.save(cart);
-            carts.save(new Cart(nextKey, user));
+            carts.save(new Cart(UUID.randomUUID(), user));
             return map(saved);
         } catch (RuntimeException | Error e) {
             try {
                 catalog.releaseStock(reserved);
             } catch (RuntimeException releaseError) {
-                log.error("Compensazione dello stock non riuscita per il carrello {}", key, releaseError);
+                log.error("Compensazione dello stock non riuscita per il carrello {}", cart.getAnonymousKey(), releaseError);
                 e.addSuppressed(releaseError);
             }
             throw e;
         }
     }
 
-    private ProductSnapshot readProduct(String xml, long expectedId) {
-        try {
-            CatalogProductXml product = CatalogProductXmlReader.findProduct(xml, expectedId);
-            if (product == null) throw new IllegalArgumentException("Prodotto non trovato nel catalogo");
-            long id = Long.parseLong(required(product.getId()));
-            if (id != expectedId) throw new IllegalArgumentException("ID prodotto non coerente");
-            String availability = required(product.getAvailability());
-            return new ProductSnapshot(required(product.getName()),
-                    new BigDecimal(required(product.getPrice())),
-                    required(product.getImage()), "Disponibile".equalsIgnoreCase(availability));
-        } catch (Exception e) {
-            throw new CatalogUnavailableException("Risposta XML del catalogo non valida", e);
-        }
-    }
-
-    private static String required(String value) {
-        if (value == null) throw new IllegalArgumentException("Campo XML obbligatorio mancante");
-        return value;
-    }
-
     private OrderResponse map(Order order) {
         var items = order.getItems().stream().map(item -> new OrderItemResponse(item.getProductId(),
                 item.getProductName(), item.getUnitPrice(), item.getImage(), item.getQuantity(), item.getLineTotal())).toList();
-        return new OrderResponse(order.getId(), order.getAnonymousKey(), order.getCreatedAt(), order.getStatus(),
-                order.getTotal(), items);
+        return new OrderResponse(order.getId(), order.getCreatedAt(), order.getStatus(), order.getTotal(), items);
     }
-
-    private record ProductSnapshot(String name, BigDecimal price, String image, boolean available) { }
 }

@@ -233,7 +233,7 @@ public class ProductRandomXmlServlet extends HttpServlet {
         try {
             if (category == null || category.isBlank()) { CategoriesXmlServlet.sendXmlError(response, 400, "Specificare la categoria"); return; }
             if (requestedLimit != null) limit = Integer.parseInt(requestedLimit);
-            String normalizedCategory = category.trim().toLowerCase(java.util.Locale.ROOT);
+            String normalizedCategory = productService.normalizeCategory(category);
             String xml = productXmlService.productsXml(normalizedCategory, productService.findRandomActiveProducts(normalizedCategory, limit));
             CategoriesXmlServlet.sendXml(response, xml);
         } catch (IllegalArgumentException e) {
@@ -252,7 +252,6 @@ public class ProductRandomXmlServlet extends HttpServlet {
         CategoriesXmlServlet.sendXmlError(response, 405, "Metodo non consentito");
     }
 }
-
 ```
 
 **Spiegazione metodi:** doGet (products random per categoria), doPost/doPut/doDelete (405).
@@ -300,11 +299,34 @@ public class ProductDetailXmlServlet extends HttpServlet {
 
 **Spiegazione metodi:** doGet (dettaglio prodotto per id), doPost/doPut/doDelete (405).
 
+#### `util/ImageStorage.java`
+
+```java
+package com.shop404.catalog.util;
+
+import java.nio.file.Path;
+import java.nio.file.Paths;
+
+/** Directory condivisa per le immagini caricate dagli admin. */
+public final class ImageStorage {
+    private ImageStorage() { }
+
+    public static Path uploadDirectory() {
+        String base = System.getProperty("catalina.base");
+        if (base == null || base.isBlank()) throw new IllegalStateException("Directory immagini non configurata");
+        return Paths.get(base, "shop404-product-images").toAbsolutePath().normalize();
+    }
+}
+```
+
+**Spiegazione:** Directory condivisa per le immagini caricate dagli admin, usata da `AdminProductsServlet` e `ProductImageServlet`.
+
 #### `ProductImageServlet.java`
 
 ```java
 package com.shop404.catalog.controller;
 
+import com.shop404.catalog.util.ImageStorage;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -312,7 +334,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -339,7 +360,7 @@ public class ProductImageServlet extends HttpServlet {
     }
 
     private void serveUploaded(String name, HttpServletResponse response) throws IOException {
-        Path root = Paths.get(System.getProperty("catalina.base"), "shop404-product-images").toAbsolutePath().normalize();
+        Path root = ImageStorage.uploadDirectory();
         Path image = root.resolve(name).normalize();
         if (!image.startsWith(root) || !Files.isRegularFile(image)) {
             CategoriesXmlServlet.sendXmlError(response, 404, "Immagine non trovata");
@@ -381,7 +402,6 @@ public class ProductImageServlet extends HttpServlet {
         CategoriesXmlServlet.sendXmlError(response, 405, "Metodo non consentito");
     }
 }
-
 ```
 
 **Spiegazione:** Servlet immagini prodotto.
@@ -452,6 +472,7 @@ import java.util.Optional;
 /** Catalog use-case contract. */
 public interface ProductService {
     List<Product> findRandomActiveProducts(String category, int limit);
+    String normalizeCategory(String category);
     Optional<Product> findActiveProduct(long id);
     List<Category> findCategories();
     List<Product> findAllProducts();
@@ -463,7 +484,6 @@ public interface ProductService {
     boolean reserveStock(List<StockReservation> reservations);
     boolean releaseStock(List<StockReservation> reservations);
 }
-
 ```
 
 **Spiegazione:** Interfaccia casi d'uso catalogo.
@@ -576,7 +596,7 @@ public class ProductServiceImpl implements ProductService {
     private static boolean isDuplicateKey(java.sql.SQLIntegrityConstraintViolationException e) {
         return e.getErrorCode() == 1062 || "23000".equals(e.getSQLState());
     }
-    private String normalizeCategory(String category) {
+    @Override public String normalizeCategory(String category) {
         if (category == null || category.isBlank()) return null;
         String normalized = category.trim().toLowerCase(java.util.Locale.ROOT);
         if (findCategories().stream().noneMatch(c -> c.getName().equals(normalized))) throw new IllegalArgumentException("Categoria non valida");
@@ -594,7 +614,6 @@ public class ProductServiceImpl implements ProductService {
             throw new IllegalArgumentException("Categoria non valida");
     }
 }
-
 ```
 
 **Spiegazione metodi:** findRandomActiveProducts, normalizeCategory, createProduct/updateProduct (duplicate key), reserveStock/releaseStock, validate.
@@ -1346,6 +1365,7 @@ public class InventoryReservationXml {
 package com.shop404.catalog.controller;
 
 import com.shop404.catalog.config.AppConfig;
+import com.shop404.catalog.filter.AdminAuthFilter;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
@@ -1356,7 +1376,7 @@ import java.nio.charset.StandardCharsets;
 @WebServlet("/admin/login")
 public class AdminLoginServlet extends HttpServlet {
     @Override protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
-        if (isAuthenticated(request)) { response.sendRedirect(request.getContextPath() + "/admin/products"); return; }
+        if (AdminAuthFilter.isAuthenticated(request)) { response.sendRedirect(request.getContextPath() + "/admin/products"); return; }
         request.getRequestDispatcher("/WEB-INF/views/login.jsp").forward(request, response);
     }
     @Override protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
@@ -1364,7 +1384,7 @@ public class AdminLoginServlet extends HttpServlet {
         String username = request.getParameter("username"), password = request.getParameter("password");
         if (username != null && password != null && constantTimeEquals(username, AppConfig.getAdminUsername())
                 && constantTimeEquals(password, AppConfig.getAdminPassword())) {
-            HttpSession old = request.getSession(false); if (old != null) old.invalidate();
+            AdminAuthFilter.invalidateSession(request);
             request.getSession(true).setAttribute("loggedIn", true);
             response.sendRedirect(request.getContextPath() + "/admin/products");
         } else {
@@ -1372,14 +1392,10 @@ public class AdminLoginServlet extends HttpServlet {
             request.setAttribute("error", "Credenziali non valide"); doGet(request, response);
         }
     }
-    private static boolean isAuthenticated(HttpServletRequest request) {
-        HttpSession session = request.getSession(false); return session != null && Boolean.TRUE.equals(session.getAttribute("loggedIn"));
-    }
     private static boolean constantTimeEquals(String left, String right) {
         return MessageDigest.isEqual(left.getBytes(StandardCharsets.UTF_8), right.getBytes(StandardCharsets.UTF_8));
     }
 }
-
 ```
 
 **Spiegazione metodi:** doGet (redirige se loggedIn), doPost (confronto credenziali tempo costante, seta loggedIn in sessione), isAuthenticated, constantTimeEquals.
@@ -1389,6 +1405,7 @@ public class AdminLoginServlet extends HttpServlet {
 ```java
 package com.shop404.catalog.controller;
 
+import com.shop404.catalog.filter.AdminAuthFilter;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.*;
@@ -1397,14 +1414,13 @@ import java.io.IOException;
 @WebServlet("/admin/logout")
 public class AdminLogoutServlet extends HttpServlet {
     @Override protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        HttpSession session = request.getSession(false); if (session != null) session.invalidate();
+        AdminAuthFilter.invalidateSession(request);
         response.sendRedirect(request.getContextPath() + "/admin/login");
     }
     @Override protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         request.getRequestDispatcher("/WEB-INF/views/logout-confirm.jsp").forward(request, response);
     }
 }
-
 ```
 
 **Spiegazione metodi:** doPost (invalida sessione), doGet (logout-confirm.jsp).
@@ -1419,6 +1435,16 @@ import jakarta.servlet.http.*;
 import java.io.IOException;
 
 public class AdminAuthFilter implements Filter {
+    public static boolean isAuthenticated(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        return session != null && Boolean.TRUE.equals(session.getAttribute("loggedIn"));
+    }
+
+    public static void invalidateSession(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) session.invalidate();
+    }
+
     @Override public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
         HttpServletRequest req = (HttpServletRequest) request;
         HttpServletResponse res = (HttpServletResponse) response;
@@ -1426,15 +1452,13 @@ public class AdminAuthFilter implements Filter {
             chain.doFilter(request, response);
             return;
         }
-        HttpSession session = req.getSession(false);
-        if (session == null || !Boolean.TRUE.equals(session.getAttribute("loggedIn"))) {
+        if (!isAuthenticated(req)) {
             res.sendRedirect(req.getContextPath() + "/admin/login");
             return;
         }
         chain.doFilter(request, response);
     }
 }
-
 ```
 
 **Spiegazione metodi:** doFilter (verifica loggedIn su /admin/*, redirige login).
@@ -1565,6 +1589,7 @@ import com.shop404.catalog.exception.CatalogException;
 import com.shop404.catalog.model.Product;
 import com.shop404.catalog.service.ProductService;
 import com.shop404.catalog.service.impl.ProductServiceImpl;
+import com.shop404.catalog.util.ImageStorage;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
@@ -1578,7 +1603,6 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.UUID;
@@ -1747,19 +1771,13 @@ public class AdminProductsServlet extends HttpServlet {
             case "gif" -> "gif";
             default -> throw new IllegalArgumentException("Formato immagine non supportato: usa PNG, JPEG o GIF");
         };
-        Path directory = imagesDirectory();
+        Path directory = ImageStorage.uploadDirectory();
         Files.createDirectories(directory);
         String filename = UUID.randomUUID() + "." + extension;
         Path target = directory.resolve(filename).normalize();
         if (!target.startsWith(directory)) throw new IllegalArgumentException("Nome immagine non valido");
         Files.write(target, bytes);
         return target;
-    }
-
-    private static Path imagesDirectory() {
-        String base = System.getProperty("catalina.base");
-        if (base == null || base.isBlank()) throw new IllegalStateException("Directory immagini non configurata");
-        return Paths.get(base, "shop404-product-images").toAbsolutePath().normalize();
     }
 
     private void deleteReplacedUpload(String previousImage, String currentImage) {
@@ -1769,7 +1787,7 @@ public class AdminProductsServlet extends HttpServlet {
         else if (previousImage.startsWith("/images/")) name = previousImage.substring("/images/".length());
         if (name == null || !name.matches("[0-9a-fA-F-]{36}\\.(png|jpg|gif)")) return;
         try {
-            Path directory = imagesDirectory();
+            Path directory = ImageStorage.uploadDirectory();
             Path oldImage = directory.resolve(name).normalize();
             if (oldImage.startsWith(directory)) Files.deleteIfExists(oldImage);
         } catch (IOException | RuntimeException e) {
@@ -1797,7 +1815,6 @@ public class AdminProductsServlet extends HttpServlet {
         response.sendRedirect(request.getContextPath() + "/admin/products");
     }
 }
-
 ```
 
 **Spiegazione metodi:** doGet (new/edit/lista), doPost (deactivate/activate/create/update con upload immagine max 5MB validato ImageIO), saveImageFile, fromRequest/fromRequestSafe, parseId, forwardForm, redirectList, deleteReplacedUpload/deleteQuietly.

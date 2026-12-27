@@ -8,6 +8,7 @@ Servizio WAR per Tomcat 11 (Jakarta Servlet 6.1, JSP/JSTL, JDBC) che espone il c
 - `service` / `service.impl`: logica applicativa e serializzazione XML con JAXB; `xml`: DTO XML dedicati e codec JAXB, separati dai modelli e dal DAO; `dao`: accesso JDBC al datasource JNDI; `model`: Product, Category.
 - `filter.AdminAuthFilter`: protegge `/admin/*` verificando il flag `loggedIn` in sessione; `/admin/login` è escluso.
 - `config.AppConfig`: legge username e password admin da JNDI (`java:comp/env/adminUsername`, `java:comp/env/adminPassword`).
+- `util.ImageStorage`: directory condivisa per le immagini caricate dagli admin.
 - `controller.InventoryReservationServlet`: accetta dal servizio ordini prenotazioni XML firmate con il token interno condiviso.
 - `webapp/WEB-INF/views`: JSP della console admin (MVC); `webapp/css/admin.css`: stile responsive condiviso per login e gestione; `error/error.jsp`: pagina di errore per le route non-API.
 
@@ -40,11 +41,11 @@ Feed, dettaglio, categorie ed errori sono serializzati con JAXB a partire da DTO
 
 Aprire `/admin/login`. Le credenziali sono quelle configurate nel context XML. Dopo il login (flag `loggedIn` in sessione) la console `/admin/products` consente di creare, modificare, disattivare logicamente e riattivare prodotti. La disattivazione imposta `active=false`: il prodotto scompare dalle API pubbliche e non è più acquistabile, ma resta nel database.
 
-Le immagini iniziali del catalogo sono incluse nel WAR in `src/main/webapp/images/`. Il form prodotto accetta immagini PNG, JPEG o GIF fino a 5 MB. Il formato viene verificato leggendo il contenuto con `ImageIO` e l'estensione deriva dal formato rilevato; gli upload sono salvati con nome UUID in `${catalina.base}/shop404-product-images` e serviti da `/images/{nome}`. Il riferimento salvato nel prodotto è `/images/{nome}`; il frontend lo risolve sulla base URL Jakarta e carica il file direttamente, senza passare dal proxy Spring. In caso di errore di validazione/salvataggio il file caricato viene rimosso; in caso di sostituzione viene eliminata l'immagine precedente se caricata. Il logout è via `POST /admin/logout` e invalida la sessione.
+Le immagini iniziali del catalogo sono incluse nel WAR in `src/main/webapp/images/`. Il form prodotto accetta immagini PNG, JPEG o GIF fino a 5 MB. Il formato viene verificato leggendo il contenuto con `ImageIO` e l'estensione deriva dal formato rilevato; gli upload sono salvati con nome UUID in `${catalina.base}/shop404-product-images` e serviti da `/images/{nome}`. Il riferimento salvato nel prodotto è `/images/{nome}`; di default la UI Spring lo risolve tramite il proprio proxy `/images` (che inoltra a Jakarta); impostando il meta `catalog-image-base-url` la UI carica il file direttamente da Jakarta. In caso di errore di validazione/salvataggio il file caricato viene rimosso; in caso di sostituzione viene eliminata l'immagine precedente se caricata. Il logout è via `POST /admin/logout` e invalida la sessione.
 
 ## Build, test e avvio locale
 
-- Build e test: `.\mvnw.cmd clean package` (JUnit 5, 3 test). Produce `target/shop404-product-catalog.war`.
+- Build e test: `.\mvnw.cmd clean package` (JUnit 5, 7 test in 3 classi). Produce `target/shop404-product-catalog.war`.
 - Deploy: copiare il WAR in Tomcat 11 come `shop404-product-catalog.war` con il context XML esterno indicato sopra.
 - Avvio locale completo: dalla cartella `shop404-product-catalog` eseguire `.\start-local.ps1` (aggiungere `-Build` per ricompilare entrambi i progetti). Lo script usa MySQL locale sulla porta 3307 con i due schemi separati, applica schema e seed UTF-8, copia `.local/context.xml` in Tomcat, avvia MySQL/Tomcat/Spring (se non già attivi) e verifica DB, API e proxy. Al primo avvio genera il token interno in `.local/local-secrets.properties` (ignorato da Git) e lo passa a entrambi i servizi. Richiede `.local/context.xml`, le credenziali root MySQL e gli artefatti compilati.
 
