@@ -2,7 +2,6 @@ package com.shop404.cartorders.entity;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
-import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -15,7 +14,6 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Entity
 @Table(name = "carts")
@@ -27,10 +25,6 @@ public class Cart {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
-
-    @Convert(converter = UuidStringConverter.class)
-    @Column(name = "anonymous_key", nullable = false, unique = true, columnDefinition = "char(36)")
-    private UUID anonymousKey;
 
     @Column(nullable = false, length = 20)
     private String status = "ACTIVE";
@@ -46,8 +40,7 @@ public class Cart {
 
     protected Cart() { }
 
-    public Cart(UUID key, User user) {
-        this.anonymousKey = key;
+    public Cart(User user) {
         this.user = user;
     }
 
@@ -62,7 +55,6 @@ public class Cart {
     }
 
     public Long getId() { return id; }
-    public UUID getAnonymousKey() { return anonymousKey; }
     public String getStatus() { return status; }
     public List<CartItem> getItems() { return items; }
     public void setStatus(String status) { this.status = status; }

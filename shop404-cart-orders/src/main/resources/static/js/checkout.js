@@ -4,6 +4,7 @@ $(document).ready(function () {
     var stato = $('#checkout-messaggio').removeClass('checkout-messaggio-errore')
       .text('Stiamo registrando il tuo ordine.')
       .prop('hidden', false);
+    var apiBaseUrl = ($('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog').replace(/\/catalog\/?$/, '');
     $.post(apiBaseUrl + '/checkout', function (xml) {
       var ordine = new XMLSerializer().serializeToString(xml);
       sessionStorage.setItem('shop404-last-order', ordine);

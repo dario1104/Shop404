@@ -2,7 +2,6 @@ package com.shop404.cartorders.entity;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
-import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -16,7 +15,6 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Entity(name = "ShopOrder")
 @Table(name = "orders")
@@ -29,9 +27,8 @@ public class Order {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @Convert(converter = UuidStringConverter.class)
-    @Column(name = "anonymous_key", nullable = false, columnDefinition = "char(36)")
-    private UUID anonymousKey;
+    @Column(name = "cart_id", nullable = false)
+    private Long cartId;
 
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -47,8 +44,8 @@ public class Order {
 
     protected Order() { }
 
-    public Order(UUID key, BigDecimal total, User user) {
-        this.anonymousKey = key;
+    public Order(Long cartId, BigDecimal total, User user) {
+        this.cartId = cartId;
         this.total = total;
         this.user = user;
         this.createdAt = LocalDateTime.now();
@@ -60,7 +57,7 @@ public class Order {
     }
 
     public Long getId() { return id; }
-    public UUID getAnonymousKey() { return anonymousKey; }
+    public Long getCartId() { return cartId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public String getStatus() { return status; }
     public BigDecimal getTotal() { return total; }

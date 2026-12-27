@@ -12,7 +12,6 @@ import com.shop404.cartorders.exception.NotFoundException;
 import com.shop404.cartorders.repository.CartRepository;
 import com.shop404.cartorders.service.CurrentUserProvider;
 import com.shop404.cartorders.service.ProductCatalogClient;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -62,8 +61,7 @@ class CartServiceImplTest {
 
     @Test
     void updatesQuantityAndRefreshesSnapshotFromCatalog() {
-        var key = UUID.randomUUID();
-        var cart = new com.shop404.cartorders.entity.Cart(key, Mockito.mock(com.shop404.cartorders.entity.User.class));
+        var cart = new com.shop404.cartorders.entity.Cart(Mockito.mock(com.shop404.cartorders.entity.User.class));
         cart.addItem(new com.shop404.cartorders.entity.CartItem(42, "Vecchio nome",
                 new java.math.BigDecimal("10.00"), "/images/vecchio.jpg", 1));
         when(catalog.getProductXml(42L)).thenReturn("""

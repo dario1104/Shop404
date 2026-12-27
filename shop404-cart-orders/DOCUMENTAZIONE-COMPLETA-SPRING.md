@@ -65,12 +65,10 @@ VALUES (1, NULL, NULL, 'User 1', TRUE);
 CREATE TABLE IF NOT EXISTS carts (
     id BIGINT NOT NULL AUTO_INCREMENT,
     user_id BIGINT NOT NULL,
-    anonymous_key CHAR(36) NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    CONSTRAINT uk_carts_anonymous_key UNIQUE (anonymous_key),
     CONSTRAINT fk_carts_user FOREIGN KEY (user_id) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -92,16 +90,17 @@ CREATE TABLE IF NOT EXISTS cart_items (
 CREATE TABLE IF NOT EXISTS orders (
     id BIGINT NOT NULL AUTO_INCREMENT,
     user_id BIGINT NOT NULL,
-    anonymous_key CHAR(36) NOT NULL,
+    cart_id BIGINT NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     status VARCHAR(30) NOT NULL DEFAULT 'CONFIRMED',
     total DECIMAL(12,2) NOT NULL,
     PRIMARY KEY (id),
     CONSTRAINT fk_orders_user FOREIGN KEY (user_id) REFERENCES users(id),
+    CONSTRAINT fk_orders_cart FOREIGN KEY (cart_id) REFERENCES carts(id),
     CONSTRAINT chk_order_total CHECK (total >= 0),
     INDEX idx_orders_created_at (created_at),
     INDEX idx_orders_user (user_id),
-    INDEX idx_orders_anon (anonymous_key)
+    INDEX idx_orders_cart (cart_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS order_items (
@@ -118,7 +117,6 @@ CREATE TABLE IF NOT EXISTS order_items (
     CONSTRAINT chk_order_qty CHECK (quantity >= 1),
     CONSTRAINT chk_order_item_price CHECK (unit_price >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
 ```
 
 **Spiegazione:** Schema DB shop404_cart_orders: tabelle users, carts, cart_items, orders, order_items.
@@ -128,28 +126,13 @@ CREATE TABLE IF NOT EXISTS order_items (
 ## Funzionalità 1: Visualizzazione Catalogo (proxy)
 
 
-#### `common.js (frontend)`
-
-```javascript
-// Helper condivisi tra le pagine Shop404: vanno inclusi prima degli script di pagina.
-var apiBaseUrl = ($('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog').replace(/\/catalog\/?$/, '');
-
-function formattaPrezzo(valore) {
-  var prezzo = Number(valore);
-  return Number.isFinite(prezzo)
-    ? prezzo.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })
-    : '—';
-}
-```
-
-**Spiegazione:** Helper condivisi `apiBaseUrl` e `formattaPrezzo`, inclusi da tutte le pagine prima degli script di pagina.
-
 #### `prodotti.js (frontend)`
 
 ```javascript
 var prodottiCorrenti = [];
 var versioneRichiestaCatalogo = 0;
 var catalogApiBaseUrl = $('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog';
+var apiBaseUrl = catalogApiBaseUrl.replace(/\/catalog\/?$/, '');
 var catalogImageBaseUrl = $('meta[name="catalog-image-base-url"]').attr('content')
   || window.location.origin + '/images';
 var cartApiBaseUrl = apiBaseUrl + '/cart';
@@ -497,6 +480,10 @@ function creaCard(prodotto) {
   azioni.appendTo(corpo);
 
   return card;
+}
+
+function formattaPrezzo(prezzo) {
+  return prezzo.toFixed(2).replace('.', ',') + ' €';
 }
 
 function apriModale(prodotto) {
@@ -1161,10 +1148,9 @@ function aggiornaTotale() {
   </footer>
 
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-  <script src="js/common.js?v=20261227-1616"></script>
-  <script src="js/prodotti.js?v=20261227-1616"></script>
+  <script src="js/prodotti.js?v=20261227-1559"></script>
   <script src="js/carrello.js?v=20261227-1559"></script>
-  <script src="js/checkout.js?v=20261227-1616"></script>
+  <script src="js/checkout.js?v=20261227-1559"></script>
 </body>
 </html>
 ```
@@ -1311,7 +1297,6 @@ import com.shop404.cartorders.service.ProductCatalogClient;
 import com.shop404.cartorders.xml.CatalogProductReader;
 import com.shop404.cartorders.xml.CatalogProductReader.CatalogProduct;
 import java.math.BigDecimal;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -1329,11 +1314,11 @@ public class CartServiceImpl implements CartService {
 
     /**
      * Restituisce il carrello attivo dell'utente corrente. Se non esiste viene creato un nuovo
-     * carrello con una chiave generata lato server.
+     * carrello con id generato dal database.
      */
     private Cart activeCart() {
         return carts.findActiveByUser(currentUser.currentUserId()).orElseGet(() ->
-                carts.save(new Cart(UUID.randomUUID(), currentUser.currentUser())));
+                carts.save(new Cart(currentUser.currentUser())));
     }
 
     @Transactional @Override
@@ -1444,7 +1429,6 @@ package com.shop404.cartorders.entity;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
-import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -1457,7 +1441,6 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Entity
 @Table(name = "carts")
@@ -1469,10 +1452,6 @@ public class Cart {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
-
-    @Convert(converter = UuidStringConverter.class)
-    @Column(name = "anonymous_key", nullable = false, unique = true, columnDefinition = "char(36)")
-    private UUID anonymousKey;
 
     @Column(nullable = false, length = 20)
     private String status = "ACTIVE";
@@ -1488,8 +1467,7 @@ public class Cart {
 
     protected Cart() { }
 
-    public Cart(UUID key, User user) {
-        this.anonymousKey = key;
+    public Cart(User user) {
         this.user = user;
     }
 
@@ -1504,15 +1482,13 @@ public class Cart {
     }
 
     public Long getId() { return id; }
-    public UUID getAnonymousKey() { return anonymousKey; }
     public String getStatus() { return status; }
     public List<CartItem> getItems() { return items; }
     public void setStatus(String status) { this.status = status; }
 }
-
 ```
 
-**Spiegazione:** Entity carts: id, user, anonymousKey UUID, status, items.
+**Spiegazione:** Entity carts: id, user, status, items.
 
 #### `CartItem.java`
 
@@ -1679,6 +1655,7 @@ $(document).ready(function () {
     var stato = $('#checkout-messaggio').removeClass('checkout-messaggio-errore')
       .text('Stiamo registrando il tuo ordine.')
       .prop('hidden', false);
+    var apiBaseUrl = ($('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog').replace(/\/catalog\/?$/, '');
     $.post(apiBaseUrl + '/checkout', function (xml) {
       var ordine = new XMLSerializer().serializeToString(xml);
       sessionStorage.setItem('shop404-last-order', ordine);
@@ -1779,7 +1756,6 @@ import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -1836,7 +1812,7 @@ public class CheckoutServiceImpl implements CheckoutService {
             BigDecimal total = cart.getItems().stream()
                     .map(item -> item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
-            Order order = new Order(cart.getAnonymousKey(), total, user);
+            Order order = new Order(cart.getId(), total, user);
             for (CartItem item : cart.getItems()) {
                 order.addItem(new OrderItem(item.getProductId(), item.getProductName(), item.getUnitPrice(),
                         item.getImage(), item.getQuantity()));
@@ -1846,13 +1822,13 @@ public class CheckoutServiceImpl implements CheckoutService {
             cart.getItems().clear();
             cart.setStatus("CHECKED_OUT");
             carts.save(cart);
-            carts.save(new Cart(UUID.randomUUID(), user));
+            carts.save(new Cart(user));
             return map(saved);
         } catch (RuntimeException | Error e) {
             try {
                 catalog.releaseStock(reserved);
             } catch (RuntimeException releaseError) {
-                log.error("Compensazione dello stock non riuscita per il carrello {}", cart.getAnonymousKey(), releaseError);
+                log.error("Compensazione dello stock non riuscita per il carrello {}", cart.getId(), releaseError);
                 e.addSuppressed(releaseError);
             }
             throw e;
@@ -1901,7 +1877,6 @@ package com.shop404.cartorders.entity;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
-import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -1915,7 +1890,6 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Entity(name = "ShopOrder")
 @Table(name = "orders")
@@ -1928,9 +1902,8 @@ public class Order {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @Convert(converter = UuidStringConverter.class)
-    @Column(name = "anonymous_key", nullable = false, columnDefinition = "char(36)")
-    private UUID anonymousKey;
+    @Column(name = "cart_id", nullable = false)
+    private Long cartId;
 
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -1946,8 +1919,8 @@ public class Order {
 
     protected Order() { }
 
-    public Order(UUID key, BigDecimal total, User user) {
-        this.anonymousKey = key;
+    public Order(Long cartId, BigDecimal total, User user) {
+        this.cartId = cartId;
         this.total = total;
         this.user = user;
         this.createdAt = LocalDateTime.now();
@@ -1959,16 +1932,15 @@ public class Order {
     }
 
     public Long getId() { return id; }
-    public UUID getAnonymousKey() { return anonymousKey; }
+    public Long getCartId() { return cartId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public String getStatus() { return status; }
     public BigDecimal getTotal() { return total; }
     public List<OrderItem> getItems() { return items; }
 }
-
 ```
 
-**Spiegazione:** Entity orders: id, anonymousKey, user, totale, status, items.
+**Spiegazione:** Entity orders: id, cartId, user, totale, status, items.
 
 #### `OrderItem.java`
 
@@ -2050,6 +2022,7 @@ public class OrderItem {
 
 ```javascript
 $(function () {
+  var apiBaseUrl = ($('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog').replace(/\/catalog\/?$/, '');
   var stato = $('#stato-ordini');
   var elenco = $('#elenco-ordini');
 
@@ -2176,6 +2149,13 @@ $(function () {
   }
 });
 
+function formattaPrezzo(valore) {
+  var prezzo = Number(valore);
+  return Number.isFinite(prezzo)
+    ? prezzo.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })
+    : '—';
+}
+
 function formattaData(valore) {
   var parti = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec((valore || '').trim());
   if (!parti) return valore || 'Data non disponibile';
@@ -2276,8 +2256,7 @@ function formattaStato(valore) {
   </footer>
 
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-  <script src="js/common.js?v=20261227-1616"></script>
-  <script src="js/ordini.js?v=20261227-1616"></script>
+  <script src="js/ordini.js?v=20261227-1559"></script>
 </body>
 </html>
 ```
@@ -2705,8 +2684,7 @@ public class Shop404CartOrdersApplication {
   </div>
 
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-  <script src="js/common.js?v=20261227-1616"></script>
-  <script src="js/prodotti.js?v=20261227-1616"></script>
+  <script src="js/prodotti.js?v=20261227-1559"></script>
 </body>
 </html>
 ```
@@ -2769,8 +2747,7 @@ public class Shop404CartOrdersApplication {
   </footer>
 
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-  <script src="js/common.js?v=20261227-1616"></script>
-  <script src="js/conferma.js?v=20261227-1616"></script>
+  <script src="js/conferma.js?v=20261224-1428"></script>
 </body>
 </html>
 ```
@@ -3398,33 +3375,3 @@ public class ApiErrorXml {
 
 **Spiegazione:** Classe JAXB o codec XML.
 
-#### `UuidStringConverter.java`
-
-```java
-package com.shop404.cartorders.entity;
-
-import jakarta.persistence.AttributeConverter;
-import jakarta.persistence.Converter;
-import java.util.UUID;
-
-/** Stores UUID values as the schema's CHAR(36) representation. */
-@Converter
-public class UuidStringConverter implements AttributeConverter<UUID, String> {
-    @Override
-    public String convertToDatabaseColumn(UUID value) {
-        return value == null ? null : value.toString();
-    }
-
-    @Override
-    public UUID convertToEntityAttribute(String value) {
-        return value == null ? null : UUID.fromString(value);
-    }
-}
-
-```
-
-**Spiegazione:** Converter JPA UUID → char(36).
-
----
-
-*Documento integrals aggiornato. Backend Spring Boot shop404-cart-orders. 2026-12-27*

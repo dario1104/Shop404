@@ -1,4 +1,5 @@
 $(function () {
+  var apiBaseUrl = ($('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog').replace(/\/catalog\/?$/, '');
   var stato = $('#stato-ordini');
   var elenco = $('#elenco-ordini');
 
@@ -124,6 +125,13 @@ $(function () {
     return xhr.responseXML ? $(xhr.responseXML).find('messaggio').first().text().trim() : '';
   }
 });
+
+function formattaPrezzo(valore) {
+  var prezzo = Number(valore);
+  return Number.isFinite(prezzo)
+    ? prezzo.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })
+    : '—';
+}
 
 function formattaData(valore) {
   var parti = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec((valore || '').trim());

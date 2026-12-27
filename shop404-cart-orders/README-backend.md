@@ -11,7 +11,7 @@ Servizio Spring Boot 4.0.0 (Java 17, Maven JAR) che gestisce carrello, checkout 
 - `xml`: DTO JAXB e codec per serializzare carrello/ordini e leggere le risposte prodotto; il parser StAX disabilita DTD ed entità esterne. `exception.ApiExceptionHandler` genera gli errori XML con JAXB. I DTO XML restano separati dalle entity JPA.
 - `static`: frontend del progetto (pagine HTML, CSS, JS, XSD e grafiche UI SVG); le immagini prodotto sono caricate direttamente dal servizio Jakarta.
 
-Non è previsto login cliente né registrazione. Il modello resta predisposto per la multiutenza: esiste un solo utente logico provvisorio (`id=1`, senza credenziali); carrelli e ordini hanno `user_id` e `anonymous_key` UUID. Lo storico ordini è globale in questo rilascio.
+Non è previsto login cliente né registrazione. Il modello resta predisposto per la multiutenza: esiste un solo utente logico provvisorio (`id=1`, senza credenziali); carrelli e ordini hanno `user_id`; gli ordini referenciano il `cart_id` del carrello d'origine. Lo storico ordini è globale in questo rilascio.
 
 ## Configurazione
 
@@ -26,7 +26,7 @@ Non è previsto login cliente né registrazione. Il modello resta predisposto pe
 - `shop404.frontend.origin=http://localhost:8080`: origine ammessa per CORS senza credenziali (`allowCredentials=false`); la UI integrata usa la stessa origine.
 - `shop404.user.id`: id dell'utente logico corrente (default `1`, senza login); in futuro sarà sostituito dalla risoluzione via autenticazione/sessione.
 
-Per un'altra installazione MySQL: eseguire `database/mysql-admin-setup.sql` come amministratore (sostituendo la password segnaposto), poi `src/main/resources/schema.sql`. Le credenziali reali non sono nel codice Java.
+Per un'altra installazione MySQL: eseguire `database/mysql-admin-setup.sql` come amministratore (sostituendo la password segnaposto), poi `src/main/resources/schema.sql`. Per un database esistente creato con una versione precedente, eseguire `database/migration-rm-anonymous-key.sql` per rimuovere `anonymous_key` e aggiungere `cart_id` agli ordini. Le credenziali reali non sono nel codice Java.
 
 ## API
 
@@ -34,7 +34,7 @@ Tutte le API rispondono XML (`application/xml; charset=UTF-8`) salvo gli errori 
 
 Carrello:
 
-- `GET /api/cart`: restituisce il carrello attivo dell'utente corrente; al primo accesso ne crea uno con chiave UUID casuale generata lato server. Nessun cookie o header identificativo è atteso dal client.
+- `GET /api/cart`: restituisce il carrello attivo dell'utente corrente; al primo accesso ne crea uno con id generato dal database. Nessun cookie o header identificativo è atteso dal client.
 - `POST /api/cart/items` con JSON `{"productId": 2, "quantity": 1}`: aggiunge/incrementa il prodotto dopo averne letto il dettaglio dal catalogo via WebClient; restituisce il carrello XML. Prodotto inesistente/disattivato: `404`; dati non validi: `400`; catalogo non raggiungibile: `503`.
 - `PUT /api/cart/items/{productId}` con JSON `{"quantity": 3}`: aggiorna la quantità (`>=1`); `404` se il prodotto non è nel carrello.
 - `DELETE /api/cart/items/{productId}`: rimuove la riga (`204`); `404` se assente.

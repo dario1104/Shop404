@@ -20,7 +20,6 @@ import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -77,7 +76,7 @@ public class CheckoutServiceImpl implements CheckoutService {
             BigDecimal total = cart.getItems().stream()
                     .map(item -> item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
-            Order order = new Order(cart.getAnonymousKey(), total, user);
+            Order order = new Order(cart.getId(), total, user);
             for (CartItem item : cart.getItems()) {
                 order.addItem(new OrderItem(item.getProductId(), item.getProductName(), item.getUnitPrice(),
                         item.getImage(), item.getQuantity()));
@@ -87,13 +86,13 @@ public class CheckoutServiceImpl implements CheckoutService {
             cart.getItems().clear();
             cart.setStatus("CHECKED_OUT");
             carts.save(cart);
-            carts.save(new Cart(UUID.randomUUID(), user));
+            carts.save(new Cart(user));
             return map(saved);
         } catch (RuntimeException | Error e) {
             try {
                 catalog.releaseStock(reserved);
             } catch (RuntimeException releaseError) {
-                log.error("Compensazione dello stock non riuscita per il carrello {}", cart.getAnonymousKey(), releaseError);
+                log.error("Compensazione dello stock non riuscita per il carrello {}", cart.getId(), releaseError);
                 e.addSuppressed(releaseError);
             }
             throw e;

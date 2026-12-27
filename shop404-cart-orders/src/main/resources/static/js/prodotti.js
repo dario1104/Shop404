@@ -1,6 +1,7 @@
 var prodottiCorrenti = [];
 var versioneRichiestaCatalogo = 0;
 var catalogApiBaseUrl = $('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog';
+var apiBaseUrl = catalogApiBaseUrl.replace(/\/catalog\/?$/, '');
 var catalogImageBaseUrl = $('meta[name="catalog-image-base-url"]').attr('content')
   || window.location.origin + '/images';
 var cartApiBaseUrl = apiBaseUrl + '/cart';
@@ -348,6 +349,10 @@ function creaCard(prodotto) {
   azioni.appendTo(corpo);
 
   return card;
+}
+
+function formattaPrezzo(prezzo) {
+  return prezzo.toFixed(2).replace('.', ',') + ' €';
 }
 
 function apriModale(prodotto) {

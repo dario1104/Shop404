@@ -23,7 +23,6 @@ import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class CheckoutServiceImplTest {
@@ -33,8 +32,7 @@ class CheckoutServiceImplTest {
     private final CurrentUserProvider currentUser = mock(CurrentUserProvider.class);
     private final EntityManager entityManager = mock(EntityManager.class);
     private final CheckoutServiceImpl service = new CheckoutServiceImpl(carts, orders, catalog, currentUser, entityManager);
-    private final UUID cartKey = UUID.randomUUID();
-    private final Cart cart = new Cart(cartKey, mock(User.class));
+    private final Cart cart = new Cart(mock(User.class));
 
     @Test
     void reservesEachPurchasedQuantityBeforeCreatingOrder() throws Exception {

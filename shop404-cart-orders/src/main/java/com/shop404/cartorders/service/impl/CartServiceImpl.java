@@ -14,7 +14,6 @@ import com.shop404.cartorders.service.ProductCatalogClient;
 import com.shop404.cartorders.xml.CatalogProductReader;
 import com.shop404.cartorders.xml.CatalogProductReader.CatalogProduct;
 import java.math.BigDecimal;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,11 +31,11 @@ public class CartServiceImpl implements CartService {
 
     /**
      * Restituisce il carrello attivo dell'utente corrente. Se non esiste viene creato un nuovo
-     * carrello con una chiave generata lato server.
+     * carrello con id generato dal database.
      */
     private Cart activeCart() {
         return carts.findActiveByUser(currentUser.currentUserId()).orElseGet(() ->
-                carts.save(new Cart(UUID.randomUUID(), currentUser.currentUser())));
+                carts.save(new Cart(currentUser.currentUser())));
     }
 
     @Transactional @Override

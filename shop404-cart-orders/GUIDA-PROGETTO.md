@@ -188,15 +188,15 @@ JAXB si occupa dell'escaping XML dei valori testuali. `static/xml/prodotti.xsd` 
 
 ### Database Spring: `shop404_cart_orders`
 
-Lo schema è in `shop404-cart-orders/src/main/resources/schema.sql`; carrelli e ordini vengono creati dalle API e non richiedono dati iniziali.
+Lo schema è in `shop404-cart-orders/src/main/resources/schema.sql`; carrelli e ordini vengono creati dalle API e non richiedono dati iniziali. Per un database esistente di versioni precedenti va eseguita `shop404-cart-orders/database/migration-rm-anonymous-key.sql`.
 
 - `users`: utente logico provvisorio con `id=1`, senza email/password cliente.
-- `carts`: proprietario logico (`user_id`), `anonymous_key` UUID univoco, stato e timestamp.
+- `carts`: proprietario logico (`user_id`), stato e timestamp.
 - `cart_items`: prodotto identificato dall'ID remoto (nessuna FK cross-database), snapshot dei campi mostrati e quantità; una riga per prodotto per carrello.
-- `orders`: utente logico, chiave anonima di origine, stato, timestamp e totale.
+- `orders`: utente logico, `cart_id` del carrello d'origine, stato, timestamp e totale.
 - `order_items`: snapshot storico dei prodotti acquistati, prezzo, quantità, immagine e subtotale.
 
-Le relazioni interne usano chiavi esterne; le righe del carrello/ordine vengono eliminate con il relativo padre secondo le regole definite nello schema. Le UUID sono memorizzate in `CHAR(36)` mediante `UuidStringConverter`.
+Le relazioni interne usano chiavi esterne; le righe del carrello/ordine vengono eliminate con il relativo padre secondo le regole definite nello schema.
 
 ### Database catalogo: `shop404_product_catalog`
 
@@ -234,11 +234,10 @@ L'amministrazione modifica il catalogo senza creare riferimenti relazionali al D
 - `entity/User.java`: utente logico a cui sono associate le entità Spring.
 - `entity/Cart.java`: carrello JPA e relazione con le righe.
 - `entity/CartItem.java`: prodotto del carrello; mantiene uno snapshot utile alla visualizzazione.
-- `entity/Order.java`: ordine persistito con totale, stato, chiave anonima e righe.
+- `entity/Order.java`: ordine persistito con totale, stato, `cart_id` d'origine e righe.
 - `entity/OrderItem.java`: snapshot storico di una riga d'ordine.
-- `entity/UuidStringConverter.java`: conversione UUID ↔ stringa `CHAR(36)` SQL.
 - `repository/UserRepository.java`: accesso Spring Data JPA all'utente logico.
-- `repository/CartRepository.java`: ricerca e persistenza di carrelli, inclusa la chiave anonima e lo stato attivo.
+- `repository/CartRepository.java`: ricerca e persistenza di carrelli e stato attivo.
 - `repository/OrderRepository.java`: persistenza e recupero ordini ordinati per data.
 - `service/CurrentUserProvider.java`: fornisce l'utente corrente (oggi id configurato senza login; in futuro autenticazione/sessione).
 - `service/CartService.java`: contratto per le operazioni carrello.
@@ -270,7 +269,6 @@ L'amministrazione modifica il catalogo senza creare riferimenti relazionali al D
 - `src/main/resources/static/js/prodotti.js`: categorie, caricamento XML, ricerca, filtri, ordinamento, card, dettaglio, aggiunta al carrello e contatore.
 - `src/main/resources/static/js/carrello.js`: lettura/rendering XML del carrello, disponibilità, quantità, rimozione e totale.
 - `src/main/resources/static/js/checkout.js`: invio checkout, gestione dell'esito e navigazione alla conferma.
-- `src/main/resources/static/js/common.js`: helper condivisi `apiBaseUrl` e `formattaPrezzo`, inclusi da tutte le pagine.
 - `src/main/resources/static/js/conferma.js`: recupero e rendering del dettaglio dell'ordine confermato.
 - `src/main/resources/static/js/ordini.js`: recupero storico, rendering e azione per riaggiungere una riga al carrello.
 - `src/main/resources/static/xml/prodotti.xsd`: schema XML del catalogo atteso dalla UI.
@@ -408,11 +406,10 @@ Questa sezione approfondisce il contenuto interno delle classi che implementano 
 | File | Campi/contenuto principale |
 |---|---|
 | `entity/User.java` | Mappa `users`: ID, email, hash password, nome visualizzato, stato attivo e data creazione. L'istanza attuale è un proprietario tecnico senza login cliente. |
-| `entity/Cart.java` | Mappa `carts`: utente proprietario, UUID anonimo, stato e timestamp; contiene una relazione `OneToMany` con righe, con cascade/orphan removal. `addItem` e `removeItem` mantengono coerenti i due lati della relazione. |
+| `entity/Cart.java` | Mappa `carts`: utente proprietario, stato e timestamp; contiene una relazione `OneToMany` con righe, con cascade/orphan removal. `addItem` e `removeItem` mantengono coerenti i due lati della relazione. |
 | `entity/CartItem.java` | Mappa `cart_items`: FK interna al carrello, ID prodotto remoto, nome/prezzo/immagine memorizzati come snapshot e quantità. `refreshSnapshot` aggiorna i dati descrittivi correnti; l'ID del prodotto non è una FK al database catalogo. |
-| `entity/Order.java` | Mappa `orders`: utente, chiave anonima d'origine, data, stato e totale; possiede le righe dell'ordine con cascade/orphan removal. |
+| `entity/Order.java` | Mappa `orders`: utente, `cart_id` d'origine, data, stato e totale; possiede le righe dell'ordine con cascade/orphan removal. |
 | `entity/OrderItem.java` | Mappa `order_items`: ID prodotto remoto, nome, prezzo, immagine, quantità e subtotale calcolato. Questi valori sono una copia storica indipendente dal catalogo corrente. |
-| `entity/UuidStringConverter.java` | Converte UUID Java in testo canonico e viceversa per le colonne `CHAR(36)`. |
 | `repository/CartRepository.java` | Estende `JpaRepository`; query `findActiveByUser` e `findActiveByUserForCheckout` (lock) caricano il carrello ACTIVE dell'utente corrente con le righe (`EntityGraph`). |
 | `repository/OrderRepository.java` | Estende `JpaRepository`; recupera lo storico in ordine decrescente di data e carica le righe per storico/dettaglio con `EntityGraph`. |
 | `repository/UserRepository.java` | Repository JPA standard per ottenere il record dell'utente logico. |
@@ -450,7 +447,7 @@ Questa sezione approfondisce il contenuto interno delle classi che implementano 
 
 ### File database, interfaccia e amministrazione: contenuti precisi
 
-- **Spring `schema.sql`** definisce cinque tabelle. `users` è il proprietario logico; `carts` lega l'utente a `anonymous_key` e stato; `cart_items` usa vincolo unico `(cart_id, product_id)` e check su prezzo/quantità; `orders` registra totale, stato, chiave anonima e data; `order_items` conserva lo snapshot e il `line_total`. FK e `ON DELETE CASCADE` sono solo interne a questo schema.
+- **Spring `schema.sql`** definisce cinque tabelle. `users` è il proprietario logico; `carts` lega l'utente e stato; `cart_items` usa vincolo unico `(cart_id, product_id)` e check su prezzo/quantità; `orders` registra totale, stato, `cart_id` d'origine e data; `order_items` conserva lo snapshot e il `line_total`. FK e `ON DELETE CASCADE` sono solo interne a questo schema.
 - **Catalogo `schema.sql`** crea `categories` e `products`; la FK `category_id`, unicità nome prodotto per categoria, check prezzo/stock e timestamp proteggono la coerenza dei dati.
 - **Catalogo `seed.sql`** aggiunge i prodotti demo nelle categorie iniziali, con campi descrittivi, prezzo, brand, percorso immagine e stock. Il servizio Jakarta converte i riferimenti seed `immagini/...` nell'URL relativo `/images/...`; il frontend lo completa con la base URL Jakarta.
 - **`WEB-INF/web.xml`** dichiara il riferimento al datasource JNDI, associa `AdminAuthFilter` a `/admin/*` e inoltra errori HTTP selezionati a `error.jsp`.
