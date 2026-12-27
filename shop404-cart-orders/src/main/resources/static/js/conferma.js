@@ -1,23 +1,6 @@
 $(function () {
   var apiBaseUrl = ($('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog').replace(/\/catalog\/?$/, '');
   var id = new URLSearchParams(window.location.search).get('id');
-  var dati = sessionStorage.getItem('shop404-last-order');
-  sessionStorage.removeItem('shop404-last-order');
-
-  if (dati) {
-    try {
-      var doc = new DOMParser().parseFromString(dati, 'application/xml');
-      var radice = doc.documentElement;
-      if (radice && radice.nodeName === 'ordine' && !doc.getElementsByTagName('parsererror').length
-          && (!id || id === radice.getAttribute('id'))) {
-        id = radice.getAttribute('id');
-        mostraOrdine(radice);
-        return;
-      }
-    } catch (e) {
-      // Si passa al caricamento dal backend.
-    }
-  }
 
   if (!id) {
     mostraErroreConferma('Ordine non disponibile.');

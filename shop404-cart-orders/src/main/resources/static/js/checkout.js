@@ -6,8 +6,6 @@ $(document).ready(function () {
       .prop('hidden', false);
     var apiBaseUrl = ($('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog').replace(/\/catalog\/?$/, '');
     $.post(apiBaseUrl + '/checkout', function (xml) {
-      var ordine = new XMLSerializer().serializeToString(xml);
-      sessionStorage.setItem('shop404-last-order', ordine);
       var id = $(xml).find('ordine').first().attr('id');
       window.location.href = id ? 'conferma.html?id=' + encodeURIComponent(id) : 'conferma.html';
     }, 'xml')
