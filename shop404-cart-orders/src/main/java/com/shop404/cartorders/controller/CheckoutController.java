@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -23,8 +24,9 @@ public class CheckoutController {
     }
 
     @PostMapping(produces = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<String> checkout() {
-        OrderResponse order = checkoutService.checkout();
+    public ResponseEntity<String> checkout(
+            @RequestParam(name = "accettaModifichePrezzo", defaultValue = "false") boolean accettaModifichePrezzo) {
+        OrderResponse order = checkoutService.checkout(accettaModifichePrezzo);
         return XmlResponses.ok(writer.toXml(order));
     }
 }

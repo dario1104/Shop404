@@ -1150,7 +1150,7 @@ function aggiornaTotale() {
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
   <script src="js/prodotti.js?v=20261227-1559"></script>
   <script src="js/carrello.js?v=20261227-1559"></script>
-  <script src="js/checkout.js?v=20261227-1559"></script>
+  <script src="js/checkout.js?v=20261227-1742"></script>
 </body>
 </html>
 ```
@@ -1651,30 +1651,63 @@ public interface CartXmlService {
 ```javascript
 $(document).ready(function () {
   $('#checkout').on('click', function () {
-    var pulsante = $(this).prop('disabled', true).text('Registrazione in corso...');
-    var stato = $('#checkout-messaggio').removeClass('checkout-messaggio-errore')
-      .text('Stiamo registrando il tuo ordine.')
-      .prop('hidden', false);
-    var apiBaseUrl = ($('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog').replace(/\/catalog\/?$/, '');
-    $.post(apiBaseUrl + '/checkout', function (xml) {
-      var id = $(xml).find('ordine').first().attr('id');
-      window.location.href = id ? 'conferma.html?id=' + encodeURIComponent(id) : 'conferma.html';
-    }, 'xml')
-      .fail(function (xhr) {
-        var messaggio = $(xhr.responseXML).find('messaggio').first().text() || 'Impossibile completare l’ordine. Riprova.';
-        pulsante.prop('disabled', false).text('Concludi ordine');
-        stato.addClass('checkout-messaggio-errore').text(messaggio);
-        window.alert(messaggio);
-        if (xhr.status === 400) {
-          pulsante.prop('disabled', true);
-          caricaCarrello();
-        }
-      });
+    inviaCheckout(false);
   });
 });
+
+function inviaCheckout(accettaModifichePrezzo) {
+  var pulsante = $('#checkout').prop('disabled', true).text('Registrazione in corso...');
+  var stato = $('#checkout-messaggio').removeClass('checkout-messaggio-errore')
+    .text('Stiamo registrando il tuo ordine.')
+    .prop('hidden', false);
+  var apiBaseUrl = ($('meta[name="catalog-api-base-url"]').attr('content') || 'http://localhost:8080/api/catalog').replace(/\/catalog\/?$/, '');
+  var url = apiBaseUrl + '/checkout' + (accettaModifichePrezzo ? '?accettaModifichePrezzo=true' : '');
+  $.post(url, function (xml) {
+    var id = $(xml).find('ordine').first().attr('id');
+    window.location.href = id ? 'conferma.html?id=' + encodeURIComponent(id) : 'conferma.html';
+  }, 'xml')
+    .fail(function (xhr) {
+      if (xhr.status === 409 && !accettaModifichePrezzo
+          && $(xhr.responseXML).find('codice').first().text() === 'PREZZI_MODIFICATI') {
+        chiediConfermaNuoviPrezzi(xhr.responseXML);
+        return;
+      }
+      var messaggio = $(xhr.responseXML).find('messaggio').first().text() || 'Impossibile completare l’ordine. Riprova.';
+      pulsante.prop('disabled', false).text('Concludi ordine');
+      stato.addClass('checkout-messaggio-errore').text(messaggio);
+      window.alert(messaggio);
+      if (xhr.status === 400 || xhr.status === 409) {
+        pulsante.prop('disabled', true);
+        caricaCarrello();
+      }
+    });
+}
+
+function chiediConfermaNuoviPrezzi(doc) {
+  var righe = $(doc).find('variazione').map(function () {
+    var variazione = $(this);
+    return variazione.find('nome').first().text() + ': '
+      + formattaPrezzo(Number(variazione.find('prezzoPrecedente').first().text())) + ' → '
+      + formattaPrezzo(Number(variazione.find('prezzoAttuale').first().text()));
+  }).get();
+  var messaggio = 'Attenzione: alcuni prezzi sono cambiati dopo l’ultimo aggiornamento del carrello.\n\n'
+    + righe.join('\n')
+    + '\n\nTotale visualizzato: ' + formattaPrezzo(Number($(doc).find('totalePrecedente').first().text()))
+    + '\nNuovo totale: ' + formattaPrezzo(Number($(doc).find('totaleAttuale').first().text()))
+    + '\n\nContinuare l’ordine con i nuovi prezzi?';
+  if (window.confirm(messaggio)) {
+    inviaCheckout(true);
+    return;
+  }
+  $('#checkout').prop('disabled', false).text('Concludi ordine');
+  $('#checkout-messaggio').removeClass('checkout-messaggio-errore')
+    .text('Checkout annullato: il carrello è stato aggiornato con i nuovi prezzi.')
+    .prop('hidden', false);
+  caricaCarrello();
+}
 ```
 
-**Spiegazione:** POST /api/checkout via $.post, redirige a conferma.html con l'id dell'ordine. Nessun ID carrello lato frontend.
+**Spiegazione:** POST /api/checkout via $.post; se il backend risponde 409 PREZZI_MODIFICATI mostra l'avviso con il dettaglio delle variazioni e chiede conferma: al OK ritenta con accettaModifichePrezzo=true, al Annulla rilegge il carrello con i nuovi prezzi. Redirige a conferma.html con l'id dell'ordine.
 
 #### `CheckoutController.java`
 
@@ -1689,6 +1722,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -1704,14 +1738,15 @@ public class CheckoutController {
     }
 
     @PostMapping(produces = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<String> checkout() {
-        OrderResponse order = checkoutService.checkout();
+    public ResponseEntity<String> checkout(
+            @RequestParam(name = "accettaModifichePrezzo", defaultValue = "false") boolean accettaModifichePrezzo) {
+        OrderResponse order = checkoutService.checkout(accettaModifichePrezzo);
         return XmlResponses.ok(writer.toXml(order));
     }
 }
 ```
 
-**Spiegazione metodi:** checkout() chiama il service e restituisce l'ordine XML; il nuovo carrello attivo viene creato nel service.
+**Spiegazione:** POST /api/checkout con parametro opzionale accettaModifichePrezzo (default false); delega il service e serializza l'ordine XML.
 
 #### `CheckoutService.java`
 
@@ -1722,12 +1757,17 @@ import com.shop404.cartorders.dto.response.OrderResponse;
 
 /** Checkout use-case contract. */
 public interface CheckoutService {
-    OrderResponse checkout();
+    /**
+     * Esegue il checkout. Se {@code accettaModifichePrezzo} è false e almeno un prezzo è
+     * cambiato rispetto all'ultimo aggiornamento del carrello mostrato all'utente, lancia
+     * {@link com.shop404.cartorders.exception.PriceChangedException} (HTTP 409): il cliente
+     * deve confermare i nuovi prezzi ritentando con il flag a true.
+     */
+    OrderResponse checkout(boolean accettaModifichePrezzo);
 }
-
 ```
 
-**Spiegazione:** Interfaccia checkout.
+**Spiegazione:** Contratto checkout; il flag accettaModifichePrezzo permette di proseguire dopo la conferma dei nuovi prezzi.
 
 #### `CheckoutServiceImpl.java`
 
@@ -1743,6 +1783,7 @@ import com.shop404.cartorders.entity.Order;
 import com.shop404.cartorders.entity.OrderItem;
 import com.shop404.cartorders.entity.User;
 import com.shop404.cartorders.exception.NotFoundException;
+import com.shop404.cartorders.exception.PriceChangedException;
 import com.shop404.cartorders.repository.CartRepository;
 import com.shop404.cartorders.repository.OrderRepository;
 import com.shop404.cartorders.service.CheckoutService;
@@ -1778,16 +1819,24 @@ public class CheckoutServiceImpl implements CheckoutService {
     }
 
     @Transactional
-    @Override public OrderResponse checkout() {
+    @Override public OrderResponse checkout(boolean accettaModifichePrezzo) {
         Cart cart = carts.findActiveByUserForCheckout(currentUser.currentUserId()).orElseThrow(() -> new NotFoundException("Carrello non trovato"));
         if (cart.getItems().isEmpty()) throw new IllegalArgumentException("Il carrello è vuoto");
 
         var unavailable = new ArrayList<Long>();
+        var priceChanges = new ArrayList<PriceChangedException.Variazione>();
+        BigDecimal oldTotal = BigDecimal.ZERO;
         for (CartItem item : cart.getItems()) {
+            oldTotal = oldTotal.add(item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())));
             try {
                 CatalogProduct current = CatalogProductReader.read(catalog.getProductXml(item.getProductId()), item.getProductId());
                 if (!current.available()) unavailable.add(item.getProductId());
-                else item.refreshSnapshot(current.name(), current.price(), current.image());
+                else {
+                    if (item.getUnitPrice().compareTo(current.price()) != 0)
+                        priceChanges.add(new PriceChangedException.Variazione(item.getProductId(), current.name(),
+                                item.getUnitPrice(), current.price(), item.getQuantity()));
+                    item.refreshSnapshot(current.name(), current.price(), current.image());
+                }
             } catch (NotFoundException e) {
                 unavailable.add(item.getProductId());
             }
@@ -1796,6 +1845,14 @@ public class CheckoutServiceImpl implements CheckoutService {
             String ids = unavailable.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(", "));
             throw new IllegalArgumentException("Checkout bloccato: prodotti non disponibili (" + ids
                     + "). Rimuovili dal carrello o riprova dopo la riattivazione.");
+        }
+        if (!priceChanges.isEmpty() && !accettaModifichePrezzo) {
+            // Il rollback della transazione annulla anche il refresh degli snapshot:
+            // i prezzi salvati restano quelli dell'ultimo caricamento del carrello.
+            BigDecimal newTotal = cart.getItems().stream()
+                    .map(item -> item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            throw new PriceChangedException(priceChanges, oldTotal, newTotal);
         }
 
         List<StockReservation> reserved = cart.getItems().stream()
@@ -1841,7 +1898,120 @@ public class CheckoutServiceImpl implements CheckoutService {
 }
 ```
 
-**Spiegazione metodi:** checkout() transazionale con lock, verifica disponibilità, reservation stock atomica, crea ordine, compensa con releaseStock in catch; readProduct, map.
+**Spiegazione:** Rilette dal catalogo disponibilità e prezzi; se un prezzo è cambiato rispetto allo snapshot del carrello blocca con PriceChangedException (409) finché non arriva accettaModifichePrezzo=true; poi riserva lo stock, crea l'ordine e il nuovo carrello.
+
+#### `PriceChangedException.java`
+
+```java
+package com.shop404.cartorders.exception;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+/**
+ * Segnala che almeno un prezzo del carrello è cambiato rispetto all'ultimo
+ * aggiornamento mostrato all'utente: il checkout si blocca finché non viene
+ * confermata l'accettazione dei nuovi prezzi.
+ */
+public class PriceChangedException extends RuntimeException {
+    /** Dettaglio di un prodotto con prezzo modificato. */
+    public record Variazione(Long productId, String productName, BigDecimal oldPrice, BigDecimal newPrice, int quantity) { }
+
+    private final List<Variazione> variazioni;
+    private final BigDecimal oldTotal;
+    private final BigDecimal newTotal;
+
+    public PriceChangedException(List<Variazione> variazioni, BigDecimal oldTotal, BigDecimal newTotal) {
+        super("Prezzi modificati: conferma richiesta prima di continuare");
+        this.variazioni = List.copyOf(variazioni);
+        this.oldTotal = oldTotal;
+        this.newTotal = newTotal;
+    }
+
+    public List<Variazione> getVariazioni() { return variazioni; }
+    public BigDecimal getOldTotal() { return oldTotal; }
+    public BigDecimal getNewTotal() { return newTotal; }
+}
+```
+
+**Spiegazione:** Eccezione che blocca il checkout quando i prezzi sono cambiati; trasporta le variazioni per prodotto e i totali precedente/attuale.
+
+#### `PriceChangeErrorXml.java`
+
+```java
+package com.shop404.cartorders.xml;
+
+import com.shop404.cartorders.exception.PriceChangedException;
+import jakarta.xml.bind.annotation.XmlAccessType;
+import jakarta.xml.bind.annotation.XmlAccessorType;
+import jakarta.xml.bind.annotation.XmlElement;
+import jakarta.xml.bind.annotation.XmlRootElement;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Risposta XML 409 con il dettaglio delle variazioni di prezzo per la conferma dell'utente. */
+@XmlRootElement(name = "errore")
+@XmlAccessorType(XmlAccessType.FIELD)
+public class PriceChangeErrorXml {
+    @XmlElement(name = "codice")
+    private String code = "PREZZI_MODIFICATI";
+
+    @XmlElement(name = "messaggio")
+    private String message;
+
+    @XmlElement(name = "totalePrecedente")
+    private BigDecimal oldTotal;
+
+    @XmlElement(name = "totaleAttuale")
+    private BigDecimal newTotal;
+
+    @XmlElement(name = "variazione")
+    private List<VariazioneXml> variazioni = new ArrayList<>();
+
+    public PriceChangeErrorXml() { }
+
+    public PriceChangeErrorXml(PriceChangedException exception) {
+        this.message = "Alcuni prezzi sono cambiati rispetto all'ultimo aggiornamento del carrello. "
+                + "Conferma per continuare con i nuovi prezzi.";
+        this.oldTotal = exception.getOldTotal();
+        this.newTotal = exception.getNewTotal();
+        for (PriceChangedException.Variazione variazione : exception.getVariazioni()) {
+            this.variazioni.add(new VariazioneXml(variazione));
+        }
+    }
+
+    @XmlAccessorType(XmlAccessType.FIELD)
+    public static class VariazioneXml {
+        @XmlElement(name = "prodottoId")
+        private Long productId;
+
+        @XmlElement(name = "nome")
+        private String name;
+
+        @XmlElement(name = "prezzoPrecedente")
+        private BigDecimal oldPrice;
+
+        @XmlElement(name = "prezzoAttuale")
+        private BigDecimal newPrice;
+
+        @XmlElement(name = "quantita")
+        private int quantity;
+
+        public VariazioneXml() { }
+
+        VariazioneXml(PriceChangedException.Variazione variazione) {
+            this.productId = variazione.productId();
+            this.name = variazione.productName();
+            this.oldPrice = variazione.oldPrice();
+            this.newPrice = variazione.newPrice();
+            this.quantity = variazione.quantity();
+        }
+    }
+}
+```
+
+**Spiegazione:** XML della risposta 409: codice PREZZI_MODIFICATI, messaggio, totali e dettaglio delle variazioni usata dalla conferma frontend.
 
 #### `OrderRepository.java`
 
@@ -2172,16 +2342,8 @@ function formattaData(valore) {
 }
 
 function formattaStato(valore) {
-  var stati = {
-    COMPLETED: 'Completato',
-    CONFIRMED: 'Confermato',
-    CREATED: 'Confermato',
-    PENDING: 'In elaborazione',
-    CANCELLED: 'Annullato',
-    CANCELED: 'Annullato'
-  };
   var stato = (valore || '').trim();
-  return stati[stato.toUpperCase()] || stato || 'Stato non disponibile';
+  return stato.toUpperCase() === 'CONFIRMED' ? 'Confermato' : (stato || 'Stato non disponibile');
 }
 ```
 
@@ -2254,7 +2416,7 @@ function formattaStato(valore) {
   </footer>
 
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-  <script src="js/ordini.js?v=20261227-1559"></script>
+  <script src="js/ordini.js?v=20261228-1431"></script>
 </body>
 </html>
 ```
@@ -2429,6 +2591,7 @@ package com.shop404.cartorders.exception;
 
 import com.shop404.cartorders.xml.ApiErrorXml;
 import com.shop404.cartorders.xml.JaxbXmlCodec;
+import com.shop404.cartorders.xml.PriceChangeErrorXml;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -2456,6 +2619,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(CatalogUnavailableException.class)
     ResponseEntity<String> unavailable(CatalogUnavailableException e) {
         return error(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+    }
+
+    @ExceptionHandler(PriceChangedException.class)
+    ResponseEntity<String> priceChanged(PriceChangedException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).contentType(JaxbXmlCodec.APPLICATION_XML_UTF8)
+                .body(JaxbXmlCodec.marshal(new PriceChangeErrorXml(e)));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
@@ -2509,10 +2678,9 @@ public class ApiExceptionHandler {
                 .body(JaxbXmlCodec.marshal(new ApiErrorXml(message)));
     }
 }
-
 ```
 
-**Spiegazione:** @RestControllerAdvice mappa eccezioni a risposte XML errore (400/404/405/406/415/500/503).
+**Spiegazione:** Mappa le eccezioni API a risposte XML; PriceChangedException produce 409 con dettaglio delle variazioni (PriceChangeErrorXml).
 
 #### `NotFoundException.java`
 
@@ -3112,11 +3280,12 @@ public final class CatalogProductReader {
     public record CatalogProduct(long id, String name, BigDecimal price, String image,
                                  boolean available, int stockQuantity) { }
 }
+
 ```
 
 **Spiegazione:** Lettura e validazione condivisa del dettaglio prodotto XML del catalogo, usata da `CartServiceImpl` e `CheckoutServiceImpl`.
 
-#### `xml/CatalogProductXml.java`
+#### `xml/CatalogProxyController.java.java`
 
 ```java
 package com.shop404.cartorders.xml;

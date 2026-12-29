@@ -26,7 +26,7 @@ Non è previsto login cliente né registrazione. Il modello resta predisposto pe
 - `shop404.frontend.origin=http://localhost:8080`: origine ammessa per CORS senza credenziali (`allowCredentials=false`); la UI integrata usa la stessa origine.
 - `shop404.user.id`: id dell'utente logico corrente (default `1`, senza login); in futuro sarà sostituito dalla risoluzione via autenticazione/sessione.
 
-Per un'altra installazione MySQL: eseguire `database/mysql-admin-setup.sql` come amministratore (sostituendo la password segnaposto), poi `src/main/resources/schema.sql`. Per un database esistente creato con una versione precedente, eseguire `database/migration-rm-anonymous-key.sql` per rimuovere `anonymous_key` e aggiungere `cart_id` agli ordini. Le credenziali reali non sono nel codice Java.
+Per un'altra installazione MySQL: eseguire `src/main/resources/database/mysql-admin-setup.sql` come amministratore (sostituendo la password segnaposto), poi `src/main/resources/schema.sql`. Per un database esistente creato con una versione precedente, eseguire `src/main/resources/database/migration-rm-anonymous-key.sql` per rimuovere `anonymous_key` e aggiungere `cart_id` agli ordini. Le credenziali reali non sono nel codice Java.
 
 ## API
 
@@ -38,7 +38,7 @@ Carrello:
 - `POST /api/cart/items` con JSON `{"productId": 2, "quantity": 1}`: aggiunge/incrementa il prodotto dopo averne letto il dettaglio dal catalogo via WebClient; restituisce il carrello XML. Prodotto inesistente/disattivato: `404`; dati non validi: `400`; catalogo non raggiungibile: `503`.
 - `PUT /api/cart/items/{productId}` con JSON `{"quantity": 3}`: aggiorna la quantità (`>=1`); `404` se il prodotto non è nel carrello.
 - `DELETE /api/cart/items/{productId}`: rimuove la riga (`204`); `404` se assente.
-- `POST /api/checkout`: ricontrolla via Jakarta la disponibilità e prenota in modo atomico le quantità di tutte le righe. Se un prodotto è disattivato, esaurito o ha stock insufficiente, il catalogo annulla l'intera prenotazione e Spring blocca il checkout con `400`, lasciando le righe nel carrello. Se la prenotazione riesce, crea ordine e righe con snapshot di nome, prezzo unitario, immagine, quantità e subtotale, svuota il carrello, lo marca `CHECKED_OUT`, crea un nuovo carrello attivo e restituisce l'ordine XML.
+- `POST /api/checkout`: ricontrolla via Jakarta la disponibilità e prenota in modo atomico le quantità di tutte le righe. Se un prodotto è disattivato, esaurito o ha stock insufficiente, il catalogo annulla l'intera prenotazione e Spring blocca il checkout con `400`, lasciando le righe nel carrello. Se un prezzo è cambiato rispetto all'ultimo aggiornamento del carrello, risponde `409` con `<codice>PREZZI_MODIFICATI</codice>`, `<totalePrecedente>`, `<totaleAttuale>` e `<variazione>` per prodotto: il frontend avvisa l'utente e chiede conferma, ritentando con `?accettaModifichePrezzo=true` se conferma. Se la prenotazione riesce, crea ordine e righe con snapshot di nome, prezzo unitario, immagine, quantità e subtotale, svuota il carrello, lo marca `CHECKED_OUT`, crea un nuovo carrello attivo e restituisce l'ordine XML.
 
 Ordini:
 
@@ -49,7 +49,7 @@ Proxy catalogo:
 
 - `GET /api/catalog/categories`, `/api/catalog/products/random?category=...&limit=...`, `/api/catalog/products/{id}`: inoltrano via WebClient le API XML del catalogo, mantenendo status e messaggi (`400`/`404`/`405`/`503`).
 
-Altri errori gestiti: `400` per JSON malformato/parametri non validi/tipo errato, `404` per risorse o route inesistenti, `405` per metodo non supportato, `406` per `Accept` non supportato, `415` per `Content-Type` non supportato, `503` per catalogo non disponibile, `500` generico senza dettagli interni. Il frontend mostra i messaggi del server nei casi di errore (catalogo non disponibile, quantità non valida, prodotti non disponibili, ecc.).
+Altri errori gestiti: `409` per prezzi modificati in attesa di conferma, `400` per JSON malformato/parametri non validi/tipo errato, `404` per risorse o route inesistenti, `405` per metodo non supportato, `406` per `Accept` non supportato, `415` per `Content-Type` non supportato, `503` per catalogo non disponibile, `500` generico senza dettagli interni. Il frontend mostra i messaggi del server nei casi di errore (catalogo non disponibile, quantità non valida, prodotti non disponibili, ecc.).
 
 Formato XML del carrello (validabile con `static/xml/carrello.xsd`): `<carrello>` con `<elemento>` contenenti `idProdotto`, `nome`, `prezzoUnitario`, `quantita`, `immagine`, `disponibile`. Gli ordini usano un formato analogo con `data`, `stato`, `totale`, `<elementi>` e, per riga, anche `subtotale`.
 
@@ -57,6 +57,6 @@ Le API mantengono gli stessi nomi di elementi e attributi: JAXB serializza DTO X
 
 ## Build, test e avvio locale
 
-- Build e test: `.\mvnw.cmd clean package` (7 classi di test: 15 unitari Mockito/JAXB più `contextLoads` che richiede MySQL locale). Produce `target/shop404-cart-orders-0.0.1-SNAPSHOT.jar`.
+- Build e test: `.\mvnw.cmd clean package` (8 classi di test: 18 unitari Mockito/JAXB più `contextLoads` che richiede MySQL locale). Produce `target/shop404-cart-orders-0.0.1-SNAPSHOT.jar`.
 - Avvio locale completo: da `..\shop-product-catalog` eseguire `.\start-local.ps1` (oppure `.\start-local.ps1 -Build`). Lo script avvia MySQL locale sulla porta 3307 con i due schemi separati, Tomcat 11 per il catalogo sulla 8081 e questo servizio sulla 8080, e verifica DB, API e UI.
 - UI: `http://127.0.0.1:8080/` (catalogo, carrello, checkout, conferma, storico ordini); gli asset canonici sono inclusi in `src/main/resources/static`.

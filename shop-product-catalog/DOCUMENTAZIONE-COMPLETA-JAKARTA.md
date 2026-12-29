@@ -1,6 +1,6 @@
 # Documentazione Completa — Backend JakartaEE (shop-product-catalog)
 
-Documento integrals: per ogni funzionalità, per ogni file, il **codice completo** seguito dalla **spiegazione dei metodi** del file. Architettura: Servlet → Service → DAO → Model → Database, con XML (JAXB) e JSP admin.
+Documento integrale: per ogni funzionalità, per ogni file, il **codice completo** seguito dalla **spiegazione dei metodi** del file. Architettura: Servlet → Service → DAO → Model → Database, con XML (JAXB) e JSP admin.
 
 ---
 
@@ -8,8 +8,7 @@ Documento integrals: per ogni funzionalità, per ogni file, il **codice completo
 
 ```
 HTTP Request → SERVLET → SERVICE → DAO → MODEL → DATABASE MySQL (shop404_product_catalog, porta 3306)
-                                          +
-                              XML (JAXB) per API · JSP per admin
++ XML (JAXB) per API · JSP per admin
 ```
 
 ---
@@ -163,7 +162,6 @@ INSERT IGNORE INTO products (name,description,extended_description,price,brand,i
 
 ## Funzionalità 1: API Pubbliche Catalogo (XML)
 
-
 #### `CategoriesXmlServlet.java`
 
 ```java
@@ -208,7 +206,7 @@ public class CategoriesXmlServlet extends HttpServlet {
 
 ```
 
-**Spiegazione metodi:** init, doGet (categorie XML), sendXml/sendXmlError helper, doPost/doPut/doDelete (405).
+**Spiegazione:** init, doGet (categorie XML), sendXml/sendXmlError helper, doPost/doPut/doDelete (405).
 
 #### `ProductRandomXmlServlet.java`
 
@@ -254,7 +252,7 @@ public class ProductRandomXmlServlet extends HttpServlet {
 }
 ```
 
-**Spiegazione metodi:** doGet (products random per categoria), doPost/doPut/doDelete (405).
+**Spiegazione:** doGet (products random per categoria), doPost/doPut/doDelete (405).
 
 #### `ProductDetailXmlServlet.java`
 
@@ -297,7 +295,7 @@ public class ProductDetailXmlServlet extends HttpServlet {
 
 ```
 
-**Spiegazione metodi:** doGet (dettaglio prodotto per id), doPost/doPut/doDelete (405).
+**Spiegazione:** doGet (dettaglio prodotto per id), doPost/doPut/doDelete (405).
 
 #### `util/ImageStorage.java`
 
@@ -616,7 +614,7 @@ public class ProductServiceImpl implements ProductService {
 }
 ```
 
-**Spiegazione metodi:** findRandomActiveProducts, normalizeCategory, createProduct/updateProduct (duplicate key), reserveStock/releaseStock, validate.
+**Spiegazione:** findRandomActiveProducts, normalizeCategory, createProduct/updateProduct (duplicate key), reserveStock/releaseStock, validate.
 
 #### `ProductDao.java`
 
@@ -761,7 +759,7 @@ public class ProductDao {
 
 ```
 
-**Spiegazione metodi:** findRandomActive (SQL RAND()), findActiveById/findAll/findById, insert/update, reserveStock (transazione con stock_quantity>=?), releaseStock, bind/map.
+**Spiegazione:** findRandomActive (SQL RAND()), findActiveById/findAll/findById, insert/update, reserveStock (transazione con stock_quantity>=?), releaseStock, bind/map.
 
 #### `CategoryDao.java`
 
@@ -1140,7 +1138,6 @@ public class ApiErrorXml {
 
 ## Funzionalità 2: Health Check Database
 
-
 #### `DatabaseHealthServlet.java`
 
 ```java
@@ -1184,12 +1181,11 @@ public class DatabaseHealthServlet extends HttpServlet {
 
 ```
 
-**Spiegazione metodi:** doGet (query DATABASE() e COUNT(*), JSON UP/DOWN).
+**Spiegazione:** doGet (query DATABASE() e COUNT(*), JSON UP/DOWN).
 
 ---
 
 ## Funzionalità 3: Inventory Reservation/Release
-
 
 #### `InventoryReservationServlet.java`
 
@@ -1304,7 +1300,7 @@ public class InventoryReservationServlet extends HttpServlet {
 
 ```
 
-**Spiegazione metodi:** doPost (verifica token env, header X-Shop404-Internal-Token con MessageDigest, valida XML, reserve/release stock, 204/409/404/503); readRequest; doGet/doPut/doDelete (405).
+**Spiegazione:** doPost (verifica token env, header X-Shop404-Internal-Token con MessageDigest, valida XML, reserve/release stock, 204/409/404/503); readRequest; doGet/doPut/doDelete (405).
 
 #### `InventoryReservationXml.java`
 
@@ -1358,7 +1354,6 @@ public class InventoryReservationXml {
 
 ## Funzionalità 4: Admin — Autenticazione
 
-
 #### `AdminLoginServlet.java`
 
 ```java
@@ -1398,7 +1393,7 @@ public class AdminLoginServlet extends HttpServlet {
 }
 ```
 
-**Spiegazione metodi:** doGet (redirige se loggedIn), doPost (confronto credenziali tempo costante, seta loggedIn in sessione), isAuthenticated, constantTimeEquals.
+**Spiegazione:** doGet (redirige se loggedIn), doPost (confronto credenziali tempo costante, imposta loggedIn in sessione), isAuthenticated, constantTimeEquals.
 
 #### `AdminLogoutServlet.java`
 
@@ -1423,7 +1418,7 @@ public class AdminLogoutServlet extends HttpServlet {
 }
 ```
 
-**Spiegazione metodi:** doPost (invalida sessione), doGet (logout-confirm.jsp).
+**Spiegazione:** doPost (invalida sessione), doGet (logout-confirm.jsp).
 
 #### `AdminAuthFilter.java`
 
@@ -1461,7 +1456,7 @@ public class AdminAuthFilter implements Filter {
 }
 ```
 
-**Spiegazione metodi:** doFilter (verifica loggedIn su /admin/*, redirige login).
+**Spiegazione:** doFilter (verifica loggedIn su /admin/*, redirige login).
 
 #### `AppConfig.java`
 
@@ -1487,7 +1482,7 @@ public final class AppConfig {
 
 ```
 
-**Spiegazione metodi:** getAdminUsername/getAdminPassword (JNDI), lookup.
+**Spiegazione:** getAdminUsername/getAdminPassword (JNDI), lookup.
 
 #### `login.jsp`
 
@@ -1578,7 +1573,6 @@ public final class AppConfig {
 ---
 
 ## Funzionalità 5: Admin — Gestione Prodotti (CRUD)
-
 
 #### `AdminProductsServlet.java`
 
@@ -1817,7 +1811,7 @@ public class AdminProductsServlet extends HttpServlet {
 }
 ```
 
-**Spiegazione metodi:** doGet (new/edit/lista), doPost (deactivate/activate/create/update con upload immagine max 5MB validato ImageIO), saveImageFile, fromRequest/fromRequestSafe, parseId, forwardForm, redirectList, deleteReplacedUpload/deleteQuietly.
+**Spiegazione:** doGet (new/edit/lista), doPost (deactivate/activate/create/update con upload immagine max 5MB validato ImageIO), saveImageFile, fromRequest/fromRequestSafe, parseId, forwardForm, redirectList, deleteReplacedUpload/deleteQuietly.
 
 #### `products.jsp`
 
@@ -2102,7 +2096,6 @@ public class AdminProductsServlet extends HttpServlet {
 
 ## Gestione Errori
 
-
 #### `ApiNotFoundServlet.java`
 
 ```java
@@ -2172,8 +2165,8 @@ public class CatalogException extends RuntimeException {
 
 ```
 
-**Spiegazione:** Pagina errore generic per 400/404/500/503.
+**Spiegazione:** Pagina di errore generica per 400/404/500/503.
 
 ---
 
-*Documento integrals aggiornato. Backend JakartaEE shop-product-catalog. 2026-12-27*
+*Documento integrale aggiornato. Backend JakartaEE shop-product-catalog. 2026-12-27*

@@ -9,6 +9,7 @@ import com.shop404.cartorders.entity.Order;
 import com.shop404.cartorders.entity.OrderItem;
 import com.shop404.cartorders.entity.User;
 import com.shop404.cartorders.exception.NotFoundException;
+import com.shop404.cartorders.exception.PriceChangedException;
 import com.shop404.cartorders.repository.CartRepository;
 import com.shop404.cartorders.repository.OrderRepository;
 import com.shop404.cartorders.service.CheckoutService;
@@ -44,16 +45,24 @@ public class CheckoutServiceImpl implements CheckoutService {
     }
 
     @Transactional
-    @Override public OrderResponse checkout() {
+    @Override public OrderResponse checkout(boolean accettaModifichePrezzo) {
         Cart cart = carts.findActiveByUserForCheckout(currentUser.currentUserId()).orElseThrow(() -> new NotFoundException("Carrello non trovato"));
         if (cart.getItems().isEmpty()) throw new IllegalArgumentException("Il carrello è vuoto");
 
         var unavailable = new ArrayList<Long>();
+        var priceChanges = new ArrayList<PriceChangedException.Variazione>();
+        BigDecimal oldTotal = BigDecimal.ZERO;
         for (CartItem item : cart.getItems()) {
+            oldTotal = oldTotal.add(item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())));
             try {
                 CatalogProduct current = CatalogProductReader.read(catalog.getProductXml(item.getProductId()), item.getProductId());
                 if (!current.available()) unavailable.add(item.getProductId());
-                else item.refreshSnapshot(current.name(), current.price(), current.image());
+                else {
+                    if (item.getUnitPrice().compareTo(current.price()) != 0)
+                        priceChanges.add(new PriceChangedException.Variazione(item.getProductId(), current.name(),
+                                item.getUnitPrice(), current.price(), item.getQuantity()));
+                    item.refreshSnapshot(current.name(), current.price(), current.image());
+                }
             } catch (NotFoundException e) {
                 unavailable.add(item.getProductId());
             }
@@ -62,6 +71,14 @@ public class CheckoutServiceImpl implements CheckoutService {
             String ids = unavailable.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(", "));
             throw new IllegalArgumentException("Checkout bloccato: prodotti non disponibili (" + ids
                     + "). Rimuovili dal carrello o riprova dopo la riattivazione.");
+        }
+        if (!priceChanges.isEmpty() && !accettaModifichePrezzo) {
+            // Il rollback della transazione annulla anche il refresh degli snapshot:
+            // i prezzi salvati restano quelli dell'ultimo caricamento del carrello.
+            BigDecimal newTotal = cart.getItems().stream()
+                    .map(item -> item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            throw new PriceChangedException(priceChanges, oldTotal, newTotal);
         }
 
         List<StockReservation> reserved = cart.getItems().stream()

@@ -2,6 +2,7 @@ package com.shop404.cartorders.exception;
 
 import com.shop404.cartorders.xml.ApiErrorXml;
 import com.shop404.cartorders.xml.JaxbXmlCodec;
+import com.shop404.cartorders.xml.PriceChangeErrorXml;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -29,6 +30,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(CatalogUnavailableException.class)
     ResponseEntity<String> unavailable(CatalogUnavailableException e) {
         return error(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+    }
+
+    @ExceptionHandler(PriceChangedException.class)
+    ResponseEntity<String> priceChanged(PriceChangedException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).contentType(JaxbXmlCodec.APPLICATION_XML_UTF8)
+                .body(JaxbXmlCodec.marshal(new PriceChangeErrorXml(e)));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

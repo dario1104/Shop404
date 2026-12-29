@@ -85,7 +85,7 @@ Il driver JDBC MySQL viene fornito da Tomcat nell'ambiente previsto. Il file di 
 
 ### Verifiche svolte
 
-Nella verifica finale del progetto sono risultati verdi i test Maven dei due moduli (Spring: 15 test unitari verdi al 2026-12-27 più `contextLoads` con MySQL locale; catalogo: `7/7` verdi al 2026-12-27). Sono inoltre stati provati i flussi API del carrello, checkout e storico, il catalogo e il gateway per prodotti/categorie, operazioni amministrative CRUD, upload e caricamento diretto delle immagini, blocco checkout su prodotto disattivato e successiva riattivazione; i flussi XML pertinenti sono stati validati con i relativi XSD. I servizi sono stati verificati raggiungibili su Spring `8080` e Jakarta `8081`.
+Nella verifica finale del progetto sono risultati verdi i test Maven dei due moduli (Spring: 18 test unitari verdi al 2026-12-27 più `contextLoads` con MySQL locale; catalogo: `7/7` verdi al 2026-12-27). Sono inoltre stati provati i flussi API del carrello, checkout e storico, il catalogo e il gateway per prodotti/categorie, operazioni amministrative CRUD, upload e caricamento diretto delle immagini, blocco checkout su prodotto disattivato e successiva riattivazione; i flussi XML pertinenti sono stati validati con i relativi XSD. I servizi sono stati verificati raggiungibili su Spring `8080` e Jakarta `8081`.
 
 Queste prove sono state API/HTTP e statiche: **non** equivalgono a una sessione di test automatizzata con click reali su ogni browser e dispositivo.
 
@@ -115,9 +115,10 @@ Il carrello attivo è determinato lato server per l'utente corrente (oggi un id 
 
 1. `POST /api/checkout` rilegge dal catalogo lo stato corrente di **ogni** prodotto nel carrello.
 2. Se almeno un prodotto è disattivato/inesistente o esaurito, il checkout viene rifiutato, vengono restituiti gli ID problematici e le righe rimangono nel carrello.
-3. Se tutti sono disponibili, nella transazione Spring viene creato l'ordine con una copia storica di nome, prezzo, immagine e quantità; vengono calcolati subtotali e totale.
-4. Il carrello completato viene svuotato e marcato `CHECKED_OUT`; viene creato un nuovo carrello attivo.
-5. La pagina di conferma usa l'ID dell'ordine per recuperare il dettaglio. Lo storico permette di rivedere le righe e aggiungere nuovamente prodotti al carrello.
+3. Se almeno un prezzo è cambiato rispetto all'ultimo aggiornamento del carrello, il checkout si blocca con `409` e codice `PREZZI_MODIFICATI` (totale precedente/attuale e dettaglio per prodotto): il frontend avvisa l'utente e chiede conferma; al OK ritenta con `accettaModifichePrezzo=true`, al Annulla rilegge il carrello con i prezzi aggiornati.
+4. Se tutti sono disponibili (e i prezzi sono confermati se cambiati), nella transazione Spring viene creato l'ordine con una copia storica di nome, prezzo, immagine e quantità; vengono calcolati subtotali e totale.
+5. Il carrello completato viene svuotato e marcato `CHECKED_OUT`; viene creato un nuovo carrello attivo.
+6. La pagina di conferma usa l'ID dell'ordine per recuperare il dettaglio. Lo storico permette di rivedere le righe e aggiungere nuovamente prodotti al carrello.
 
 Lo snapshot negli `order_items` è intenzionale: un successivo aggiornamento del catalogo non cambia il contenuto o il prezzo visualizzato per l'acquisto passato. Il catalogo non ha chiavi esterne verso il database degli ordini.
 
@@ -145,14 +146,14 @@ Le API di business restituiscono XML (`application/xml`), inclusi gli errori gen
 | `POST /api/cart/items` | Aggiunge o incrementa `{ "productId": 2, "quantity": 1 }` | XML del carrello |
 | `PUT /api/cart/items/{productId}` | Imposta `{ "quantity": 3 }` (minimo 1) | XML del carrello |
 | `DELETE /api/cart/items/{productId}` | Rimuove la riga | `204` |
-| `POST /api/checkout` | Verifica disponibilità e completa l'acquisto | XML ordine |
+| `POST /api/checkout` | Verifica disponibilità/prezzi e completa l'acquisto (`accettaModifichePrezzo=true` dopo la conferma) | XML ordine |
 | `GET /api/orders` | Storico ordini dal più recente | XML `<ordini>` |
 | `GET /api/orders/{orderId}` | Dettaglio di un ordine | XML `<ordine>` |
 | `GET /api/catalog/categories` | Proxy categorie | XML |
 | `GET /api/catalog/products/random?category=...&limit=...` | Proxy prodotti casuali | XML |
 | `GET /api/catalog/products/{productId}` | Proxy dettaglio prodotto | XML |
 
-Errori applicativi comuni: `400` per dati non validi o checkout bloccato; `404` per una risorsa inesistente; `405` per metodo non supportato; `415`/`406` per media type non supportato/non accettabile; `503` quando il catalogo non è raggiungibile; `500` per errori interni non previsti. Le risposte XML di errore hanno forma `<errore><messaggio>...</messaggio></errore>`.
+Errori applicativi comuni: `400` per dati non validi o checkout bloccato; `404` per una risorsa inesistente; `405` per metodo non supportato; `415`/`406` per media type non supportato/non accettabile; `503` quando il catalogo non è raggiungibile; `500` per errori interni non previsti; `409` quando i prezzi sono cambiati e serve la conferma dell'utente (XML `<errore>` con `<codice>PREZZI_MODIFICATI</codice>`, `<totalePrecedente>`, `<totaleAttuale>` e `<variazione>` per prodotto). Le risposte XML di errore hanno forma `<errore><messaggio>...</messaggio></errore>`.
 
 ### Jakarta EE (porta 8081)
 
@@ -188,7 +189,7 @@ JAXB si occupa dell'escaping XML dei valori testuali. `static/xml/prodotti.xsd` 
 
 ### Database Spring: `shop404_cart_orders`
 
-Lo schema è in `shop404-cart-orders/src/main/resources/schema.sql`; carrelli e ordini vengono creati dalle API e non richiedono dati iniziali. Per un database esistente di versioni precedenti va eseguita `shop404-cart-orders/database/migration-rm-anonymous-key.sql`.
+Lo schema è in `shop404-cart-orders/src/main/resources/schema.sql`; carrelli e ordini vengono creati dalle API e non richiedono dati iniziali. Per un database esistente di versioni precedenti va eseguita `shop404-cart-orders/src/main/resources/database/migration-rm-anonymous-key.sql`.
 
 - `users`: utente logico provvisorio con `id=1`, senza email/password cliente.
 - `carts`: proprietario logico (`user_id`), stato e timestamp.
@@ -222,7 +223,7 @@ L'amministrazione modifica il catalogo senza creare riferimenti relazionali al D
 - `Shop404CartOrdersApplication.java`: entry point che avvia Spring Boot.
 - `config/CatalogClientConfig.java`: crea il `WebClient` per il catalogo e applica timeout di connessione/risposta.
 - `controller/CartController.java`: endpoint REST del carrello, selezione del carrello attivo dell'utente corrente e risposta XML.
-- `controller/CheckoutController.java`: endpoint checkout; delega il caso d'uso e serializza l'ordine XML.
+- `controller/CheckoutController.java`: endpoint checkout con parametro opzionale `accettaModifichePrezzo`; delega il caso d'uso e serializza l'ordine XML.
 - `controller/OrderController.java`: endpoint storico e dettaglio ordine.
 - `controller/CatalogProxyController.java`: endpoint proxy per categorie e prodotti.
 - `dto/request/AddCartItemRequest.java`: corpo JSON per aggiungere un prodotto.
@@ -242,14 +243,16 @@ L'amministrazione modifica il catalogo senza creare riferimenti relazionali al D
 - `service/CurrentUserProvider.java`: fornisce l'utente corrente (oggi id configurato senza login; in futuro autenticazione/sessione).
 - `service/CartService.java`: contratto per le operazioni carrello.
 - `service/CartXmlService.java`: contratto per serializzare il carrello in XML.
-- `service/CheckoutService.java`: contratto del checkout.
+- `service/CheckoutService.java`: contratto del checkout con flag di accettazione delle modifiche di prezzo.
+- `exception/PriceChangedException.java`: segnala il prezzo cambiato con dettaglio delle variazioni e totali precedente/attuale.
+- `xml/PriceChangeErrorXml.java`: XML della risposta 409 per la conferma dei nuovi prezzi.
 - `service/OrderService.java`: contratto dello storico/dettaglio.
 - `service/ProductCatalogClient.java`: contratto HTTP per accedere al servizio catalogo.
 - `service/impl/CartServiceImpl.java`: logica transazionale del carrello, integrazione catalogo, controllo quantità e composizione della risposta.
 - `service/impl/CartXmlServiceImpl.java`: mappa le righe carrello su DTO JAXB e serializza la risposta.
 - `xml/JaxbXmlCodec.java`, `xml/CartXml.java`, `xml/OrderXml.java`, `xml/OrderHistoryXml.java`: codec e DTO JAXB per le risposte; `CatalogProductXmlReader` deserializza l'XML catalogo con parser StAX protetto.
 - `xml/CatalogProductReader.java`: lettura e validazione condivisa del dettaglio prodotto XML del catalogo, usata dai service carrello e checkout.
-- `service/impl/CheckoutServiceImpl.java`: verifica remota delle disponibilità, creazione ordine con snapshot e chiusura/apertura dei carrelli.
+- `service/impl/CheckoutServiceImpl.java`: verifica remota di disponibilità e prezzi (blocco `409` con richiesta di conferma se cambiati), creazione ordine con snapshot e chiusura/apertura dei carrelli.
 - `service/impl/OrderServiceImpl.java`: mappatura delle entità d'ordine verso DTO.
 - `service/impl/ProductCatalogClientImpl.java`: chiamate `WebClient` XML a prodotti e categorie, gestione timeout ed errori HTTP.
 - `exception/NotFoundException.java`: errore applicativo per risorsa assente.
@@ -268,7 +271,7 @@ L'amministrazione modifica il catalogo senza creare riferimenti relazionali al D
 - `src/main/resources/static/css/style.css`: stile condiviso delle pagine.
 - `src/main/resources/static/js/prodotti.js`: categorie, caricamento XML, ricerca, filtri, ordinamento, card, dettaglio, aggiunta al carrello e contatore.
 - `src/main/resources/static/js/carrello.js`: lettura/rendering XML del carrello, disponibilità, quantità, rimozione e totale.
-- `src/main/resources/static/js/checkout.js`: invio checkout, gestione dell'esito e navigazione alla conferma.
+- `src/main/resources/static/js/checkout.js`: invio checkout, avviso e conferma quando i prezzi cambiano, gestione dell'esito e navigazione alla conferma.
 - `src/main/resources/static/js/conferma.js`: recupero e rendering del dettaglio dell'ordine confermato.
 - `src/main/resources/static/js/ordini.js`: recupero storico, rendering e azione per riaggiungere una riga al carrello.
 - `src/main/resources/static/xml/prodotti.xsd`: schema XML del catalogo atteso dalla UI.
@@ -293,7 +296,7 @@ L'amministrazione modifica il catalogo senza creare riferimenti relazionali al D
 - `mvnw`, `mvnw.cmd`, `.mvn/`: Maven Wrapper.
 - `README.md`: requisiti del catalogo, schema, JNDI, API, console e avvio.
 - `start-local.ps1`: avvia/verifica lo stack locale e, con `-Build`, ricompila gli artefatti.
-- `database/mysql-admin-setup.sql`: predisposizione amministrativa MySQL per lo schema/utente del catalogo; consultare le istruzioni prima di eseguirlo.
+- `src/main/resources/database/mysql-admin-setup.sql`: predisposizione amministrativa MySQL per lo schema/utente del catalogo; consultare le istruzioni prima di eseguirlo.
 - `.gitignore`, `.gitattributes`: esclusioni e gestione file.
 - `.local/`: configurazioni/istanze locali ignorate dal controllo versione; non è codice dell'applicazione e non va condiviso con segreti.
 
@@ -371,7 +374,7 @@ Le classi `controller` gestiscono HTTP e conversione richiesta/risposta; `servic
 ## 9. Note di comportamento da ricordare
 
 - Il carrello è associato all'utente corrente, non a un identificativo lato client; oggi è un utente logico senza login, in futuro sarà risolto via autenticazione.
-- Il prezzo riletto dal catalogo viene usato nel carrello e ricontrollato prima del checkout.
+- Il prezzo riletto dal catalogo viene usato nel carrello e ricontrollato prima del checkout: se è cambiato rispetto a quello visualizzato, il checkout si blocca finché l'utente non conferma i nuovi prezzi.
 - Il checkout non sottrae quantità da uno stock inventariale: il catalogo espone disponibilità commerciale derivata da `active` e `stock_quantity`; qui si verifica acquistabilità e si registra l'ordine.
 - Una disattivazione non cancella un prodotto dal database. Le righe già nel carrello non spariscono automaticamente.
 - I dati degli ordini sono snapshot immutabili rispetto alle modifiche successive nel catalogo.
@@ -389,7 +392,7 @@ Questa sezione approfondisce il contenuto interno delle classi che implementano 
 | `Shop404CartOrdersApplication.java` | `main()` invoca `SpringApplication.run`; `@SpringBootApplication` abilita configurazione automatica e scansione dei componenti dal package radice. |
 | `config/CatalogClientConfig.java` | Il bean `catalogWebClient` legge URL e timeout dalle properties, configura Reactor Netty con timeout di connessione e risposta e restituisce il client condiviso. |
 | `controller/CartController.java` | Mappa `GET /api/cart`, `POST /items`, `PUT /items/{productId}` e `DELETE /items/{productId}`. Delega i casi d'uso al `CartService`, che opera sul carrello attivo dell'utente corrente, e restituisce XML. |
-| `controller/CheckoutController.java` | `POST /api/checkout` chiama il servizio checkout e serializza l'ordine in XML; il nuovo carrello attivo viene creato dal service. |
+| `controller/CheckoutController.java` | `POST /api/checkout` chiama il servizio checkout (con flag opzionale `accettaModifichePrezzo`) e serializza l'ordine in XML; il nuovo carrello attivo viene creato dal service. |
 | `controller/OrderController.java` | `GET /api/orders` recupera lo storico e `GET /api/orders/{orderId}` il singolo ordine; converte i DTO in XML con `OrderXmlWriter`. |
 | `controller/CatalogProxyController.java` | Espone proxy di categorie, prodotti casuali e dettaglio prodotto; le immagini vengono caricate direttamente dal browser dal servizio Jakarta. |
 | `service/CartService.java`, `CheckoutService.java`, `OrderService.java`, `ProductCatalogClient.java`, `CartXmlService.java` | Interfacce dei casi d'uso e dell'integrazione esterna: definiscono i metodi che controller e implementazioni devono rispettare senza accoppiare la UI al database o al client HTTP concreto. |
@@ -467,7 +470,7 @@ Questa sezione approfondisce il contenuto interno delle classi che implementano 
 
 - I due `pom.xml` sono le definizioni riproducibili di dipendenze, versione Java e packaging. Il POM Spring produce il JAR eseguibile; quello catalogo produce il WAR con API Servlet/MySQL in scope `provided`.
 - `mvnw` (Unix) e `mvnw.cmd` (Windows) scaricano/usano Maven senza chiedere una versione globale. `shop404-cart-orders/.mvn/wrapper/maven-wrapper.properties` indica Maven `3.10.2`; `shop-product-catalog/.mvn/wrapper/maven-wrapper.properties` indica Maven `3.9.16` e wrapper `3.3.4`.
-- I due `database/mysql-admin-setup.sql` sono script da amministratore: creano schema e utente SQL applicativo dedicato con privilegi necessari. Il segnaposto password va sostituito localmente prima dell'esecuzione; non sono script da eseguire con un account applicativo.
+- I due `src/main/resources/database/mysql-admin-setup.sql` sono script da amministratore: creano schema e utente SQL applicativo dedicato con privilegi necessari. Il segnaposto password va sostituito localmente prima dell'esecuzione; non sono script da eseguire con un account applicativo.
 - `start-local.ps1` è un orchestratore locale Windows: verifica Java e configurazioni, opzionalmente compila i due progetti, avvia MySQL locale se necessario, crea utenti/schema e importa DDL/seed, installa il context JNDI in Tomcat, avvia WAR e JAR e fa richieste HTTP di smoke test a health DB, categorie, proxy catalogo e UI.
 - `.gitignore` esclude output e file locali; `.gitattributes` uniforma attributi/terminatori di riga.
 - `README-backend.md` e `README.md` descrivono rispettivamente servizio Spring e servizio Jakarta: configurazione, API, avvio e dipendenze. Sono guide operative complementari, non file caricati dall'applicazione.

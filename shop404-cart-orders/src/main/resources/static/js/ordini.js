@@ -151,14 +151,6 @@ function formattaData(valore) {
 }
 
 function formattaStato(valore) {
-  var stati = {
-    COMPLETED: 'Completato',
-    CONFIRMED: 'Confermato',
-    CREATED: 'Confermato',
-    PENDING: 'In elaborazione',
-    CANCELLED: 'Annullato',
-    CANCELED: 'Annullato'
-  };
   var stato = (valore || '').trim();
-  return stati[stato.toUpperCase()] || stato || 'Stato non disponibile';
+  return stato.toUpperCase() === 'CONFIRMED' ? 'Confermato' : (stato || 'Stato non disponibile');
 }

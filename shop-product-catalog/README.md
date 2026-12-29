@@ -14,7 +14,7 @@ Servizio WAR per Tomcat 11 (Jakarta Servlet 6.1, JSP/JSTL, JDBC) che espone il c
 
 ## Database e configurazione
 
-1. Eseguire `database/mysql-admin-setup.sql` come amministratore MySQL, dopo aver sostituito la password segnaposto: crea database e utente applicativo dedicato.
+1. Eseguire `src/main/resources/database/mysql-admin-setup.sql` come amministratore MySQL, dopo aver sostituito la password segnaposto: crea database e utente applicativo dedicato.
 2. Eseguire `src/main/resources/sql/schema.sql` e `src/main/resources/sql/seed.sql` (entrambi rieseguibili: `CREATE TABLE IF NOT EXISTS`, `INSERT IGNORE`; il seed è UTF-8).
 3. Copiare `src/main/webapp/META-INF/context.xml.example` in `$CATALINA_BASE/conf/Catalina/localhost/shop404-product-catalog.xml` e inserire credenziali reali di datasource e amministratore. Il file con i segreti resta fuori dal WAR e non va versionato. Esempio di URL JDBC: `jdbc:mysql://localhost:3306/shop404_product_catalog?connectionTimeZone=Europe/Rome&characterEncoding=UTF-8`.
 

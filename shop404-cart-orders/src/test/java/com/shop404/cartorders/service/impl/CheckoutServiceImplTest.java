@@ -14,6 +14,7 @@ import com.shop404.cartorders.entity.Cart;
 import com.shop404.cartorders.entity.CartItem;
 import com.shop404.cartorders.entity.Order;
 import com.shop404.cartorders.entity.User;
+import com.shop404.cartorders.exception.PriceChangedException;
 import com.shop404.cartorders.repository.CartRepository;
 import com.shop404.cartorders.repository.OrderRepository;
 import com.shop404.cartorders.service.CurrentUserProvider;
@@ -50,7 +51,7 @@ class CheckoutServiceImplTest {
             return order;
         });
 
-        var result = service.checkout();
+        var result = service.checkout(false);
 
         verify(catalog).reserveStock(List.of(new StockReservation(42, 3)));
         verify(orders).save(any(Order.class));
@@ -67,7 +68,7 @@ class CheckoutServiceImplTest {
         org.mockito.Mockito.doThrow(new IllegalArgumentException("stock insufficiente"))
                 .when(catalog).reserveStock(List.of(new StockReservation(42, 3)));
 
-        assertThrows(IllegalArgumentException.class, () -> service.checkout());
+        assertThrows(IllegalArgumentException.class, () -> service.checkout(false));
 
         verify(catalog).reserveStock(List.of(new StockReservation(42, 3)));
         verify(orders, never()).save(any(Order.class));
@@ -82,10 +83,52 @@ class CheckoutServiceImplTest {
         when(catalog.getProductXml(42L)).thenReturn(availableProductXml(42));
         when(orders.save(any(Order.class))).thenThrow(new IllegalStateException("errore DB locale"));
 
-        assertThrows(IllegalStateException.class, () -> service.checkout());
+        assertThrows(IllegalStateException.class, () -> service.checkout(false));
 
         verify(catalog).reserveStock(List.of(new StockReservation(42, 3)));
         verify(catalog).releaseStock(List.of(new StockReservation(42, 3)));
+    }
+
+    @Test
+    void blocksCheckoutWhenPriceChangedSinceLastCartUpdate() {
+        cart.addItem(new CartItem(42, "Lampada", new BigDecimal("10.00"), "/images/lampada.jpg", 3));
+        when(currentUser.currentUserId()).thenReturn(1L);
+        when(carts.findActiveByUserForCheckout(1L)).thenReturn(Optional.of(cart));
+        when(catalog.getProductXml(42L)).thenReturn(productXml(42, "12.00"));
+
+        var exception = assertThrows(PriceChangedException.class, () -> service.checkout(false));
+
+        assertEquals(1, exception.getVariazioni().size());
+        assertEquals(new BigDecimal("10.00"), exception.getVariazioni().get(0).oldPrice());
+        assertEquals(new BigDecimal("12.00"), exception.getVariazioni().get(0).newPrice());
+        assertEquals(new BigDecimal("30.00"), exception.getOldTotal());
+        assertEquals(new BigDecimal("36.00"), exception.getNewTotal());
+        verify(catalog, never()).reserveStock(any());
+        verify(orders, never()).save(any(Order.class));
+    }
+
+    @Test
+    void createsOrderWithNewPricesWhenUserConfirms() throws Exception {
+        cart.addItem(new CartItem(42, "Lampada", new BigDecimal("10.00"), "/images/lampada.jpg", 3));
+        when(currentUser.currentUserId()).thenReturn(1L);
+        when(carts.findActiveByUserForCheckout(1L)).thenReturn(Optional.of(cart));
+        when(currentUser.currentUser()).thenReturn(cartUser());
+        when(catalog.getProductXml(42L)).thenReturn(productXml(42, "12.00"));
+        doAnswer(invocation -> invocation.getArgument(0)).when(carts).save(any(Cart.class));
+        when(orders.save(any(Order.class))).thenAnswer(invocation -> {
+            Order order = invocation.getArgument(0);
+            Field id = Order.class.getDeclaredField("id");
+            id.setAccessible(true);
+            id.set(order, 101L);
+            return order;
+        });
+
+        var result = service.checkout(true);
+
+        assertEquals(new BigDecimal("36.00"), result.total());
+        assertEquals(new BigDecimal("12.00"), result.items().get(0).unitPrice());
+        verify(catalog).reserveStock(List.of(new StockReservation(42, 3)));
+        verify(orders).save(any(Order.class));
     }
 
     private static User cartUser() {
@@ -93,7 +136,11 @@ class CheckoutServiceImplTest {
     }
 
     private static String availableProductXml(long id) {
-        return "<prodotto><id>" + id + "</id><nome>Lampada</nome><prezzo>10.00</prezzo>"
+        return productXml(id, "10.00");
+    }
+
+    private static String productXml(long id, String price) {
+        return "<prodotto><id>" + id + "</id><nome>Lampada</nome><prezzo>" + price + "</prezzo>"
                 + "<immagine>/images/lampada.jpg</immagine><disponibilita>Disponibile</disponibilita></prodotto>";
     }
 }
