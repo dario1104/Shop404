@@ -26,7 +26,7 @@ Non è previsto login cliente né registrazione. Il modello resta predisposto pe
 - `shop404.frontend.origin=http://localhost:8080`: origine ammessa per CORS senza credenziali (`allowCredentials=false`); la UI integrata usa la stessa origine.
 - `shop404.user.id`: id dell'utente logico corrente (default `1`, senza login); in futuro sarà sostituito dalla risoluzione via autenticazione/sessione.
 
-Per un'altra installazione MySQL: eseguire `src/main/resources/database/mysql-admin-setup.sql` come amministratore (sostituendo la password segnaposto), poi `src/main/resources/schema.sql`. Per un database esistente creato con una versione precedente, eseguire `src/main/resources/database/migration-rm-anonymous-key.sql` per rimuovere `anonymous_key` e aggiungere `cart_id` agli ordini. Le credenziali reali non sono nel codice Java.
+Per un'altra installazione MySQL: creare database e utente applicativo come amministratore, poi eseguire `src/main/resources/schema.sql`. Le credenziali reali non sono nel codice Java.
 
 ## API
 
@@ -58,5 +58,5 @@ Le API mantengono gli stessi nomi di elementi e attributi: JAXB serializza DTO X
 ## Build, test e avvio locale
 
 - Build e test: `.\mvnw.cmd clean package` (8 classi di test: 18 unitari Mockito/JAXB più `contextLoads` che richiede MySQL locale). Produce `target/shop404-cart-orders-0.0.1-SNAPSHOT.jar`.
-- Avvio locale completo: da `..\shop-product-catalog` eseguire `.\start-local.ps1` (oppure `.\start-local.ps1 -Build`). Lo script avvia MySQL locale sulla porta 3307 con i due schemi separati, Tomcat 11 per il catalogo sulla 8081 e questo servizio sulla 8080, e verifica DB, API e UI.
+- Avvio locale: avvia MySQL e crea database/utenti; applica lo schema Jakarta; avvia Tomcat 11 per il WAR catalogo (:8081) e Spring Boot da `shop404-cart-orders` (:8080), ad esempio dalle run configuration di IntelliJ. Imposta `SHOP404_CATALOG_INTERNAL_TOKEN` uguale per entrambi i servizi.
 - UI: `http://127.0.0.1:8080/` (catalogo, carrello, checkout, conferma, storico ordini); gli asset canonici sono inclusi in `src/main/resources/static`.

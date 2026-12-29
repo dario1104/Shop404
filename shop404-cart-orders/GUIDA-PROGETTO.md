@@ -48,30 +48,9 @@ Non esistono login, registrazione o account cliente. Nel database Spring c'è un
 
 ## 2. Avvio, configurazione e verifica
 
-### Avvio locale integrato
+### Avvio locale
 
-Dalla cartella `shop-product-catalog`, eseguire in PowerShell:
-
-```powershell
-.\start-local.ps1
-```
-
-Per richiedere la ricompilazione degli artefatti:
-
-```powershell
-.\start-local.ps1 -Build
-```
-
-Lo script usa l'ambiente locale predisposto: MySQL con i due schemi separati sulla porta `3307`, Tomcat 11 per il WAR e Spring Boot per il JAR. L'avvio richiede i file di configurazione locali indicati nel README del catalogo; contengono impostazioni/segreti di sviluppo e non vanno pubblicati. Nello script corrente i percorsi predefiniti sono Windows-specifici: MySQL Server 8 sotto `C:\Program Files\MySQL\MySQL Server 8.0`, Tomcat 11.0.29 sotto `.local` e, se `JAVA_HOME` non è impostata, JDK sotto `C:\Program Files\Java\jdk-27`. Su un'altra macchina vanno adattati o va impostato `JAVA_HOME` a un JDK valido. I POM compilano comunque con `release 17`.
-
-Indirizzi previsti:
-
-- Interfaccia Shop404 e API Spring Boot: `http://127.0.0.1:8080/`
-- Context Jakarta EE (API/admin): `http://127.0.0.1:8081/shop404-product-catalog/`
-- Login amministratore: `http://127.0.0.1:8081/shop404-product-catalog/admin/login`
-- Verifica DB catalogo: `http://127.0.0.1:8081/shop404-product-catalog/health/db`
-
-Per compilare/testare separatamente un progetto, posizionarsi nella sua cartella ed eseguire `.\mvnw.cmd clean package`. Spring produce un JAR; il catalogo produce un WAR per Tomcat 11.
+Avvia MySQL e crea database/utenti; applica `src/main/resources/sql/schema.sql` e `seed.sql` per il catalogo. Avvia Spring Boot dalla main class `Shop404CartOrdersApplication` (porta 8080) e deploy del WAR Jakarta su Tomcat 11 (porta 8081), ad esempio dalle run configuration di IntelliJ. Imposta `SHOP404_CATALOG_INTERNAL_TOKEN` con lo stesso valore per entrambi i servizi. I file `application.properties` e `src/main/webapp/META-INF/context.xml` contengono credenziali locali di sviluppo e non vanno pubblicati.
 
 ### Configurazione Spring
 
@@ -189,7 +168,7 @@ JAXB si occupa dell'escaping XML dei valori testuali. `static/xml/prodotti.xsd` 
 
 ### Database Spring: `shop404_cart_orders`
 
-Lo schema è in `shop404-cart-orders/src/main/resources/schema.sql`; carrelli e ordini vengono creati dalle API e non richiedono dati iniziali. Per un database esistente di versioni precedenti va eseguita `shop404-cart-orders/src/main/resources/database/migration-rm-anonymous-key.sql`.
+Lo schema è in `shop404-cart-orders/src/main/resources/schema.sql`; carrelli e ordini vengono creati dalle API e non richiedono dati iniziali.
 
 - `users`: utente logico provvisorio con `id=1`, senza email/password cliente.
 - `carts`: proprietario logico (`user_id`), stato e timestamp.
@@ -295,8 +274,6 @@ L'amministrazione modifica il catalogo senza creare riferimenti relazionali al D
 - `pom.xml`: dipendenze, configurazione WAR e API Jakarta.
 - `mvnw`, `mvnw.cmd`, `.mvn/`: Maven Wrapper.
 - `README.md`: requisiti del catalogo, schema, JNDI, API, console e avvio.
-- `start-local.ps1`: avvia/verifica lo stack locale e, con `-Build`, ricompila gli artefatti.
-- `src/main/resources/database/mysql-admin-setup.sql`: predisposizione amministrativa MySQL per lo schema/utente del catalogo; consultare le istruzioni prima di eseguirlo.
 - `.gitignore`, `.gitattributes`: esclusioni e gestione file.
 - `.local/`: configurazioni/istanze locali ignorate dal controllo versione; non è codice dell'applicazione e non va condiviso con segreti.
 
@@ -470,8 +447,6 @@ Questa sezione approfondisce il contenuto interno delle classi che implementano 
 
 - I due `pom.xml` sono le definizioni riproducibili di dipendenze, versione Java e packaging. Il POM Spring produce il JAR eseguibile; quello catalogo produce il WAR con API Servlet/MySQL in scope `provided`.
 - `mvnw` (Unix) e `mvnw.cmd` (Windows) scaricano/usano Maven senza chiedere una versione globale. `shop404-cart-orders/.mvn/wrapper/maven-wrapper.properties` indica Maven `3.10.2`; `shop-product-catalog/.mvn/wrapper/maven-wrapper.properties` indica Maven `3.9.16` e wrapper `3.3.4`.
-- I due `src/main/resources/database/mysql-admin-setup.sql` sono script da amministratore: creano schema e utente SQL applicativo dedicato con privilegi necessari. Il segnaposto password va sostituito localmente prima dell'esecuzione; non sono script da eseguire con un account applicativo.
-- `start-local.ps1` è un orchestratore locale Windows: verifica Java e configurazioni, opzionalmente compila i due progetti, avvia MySQL locale se necessario, crea utenti/schema e importa DDL/seed, installa il context JNDI in Tomcat, avvia WAR e JAR e fa richieste HTTP di smoke test a health DB, categorie, proxy catalogo e UI.
 - `.gitignore` esclude output e file locali; `.gitattributes` uniforma attributi/terminatori di riga.
 - `README-backend.md` e `README.md` descrivono rispettivamente servizio Spring e servizio Jakarta: configurazione, API, avvio e dipendenze. Sono guide operative complementari, non file caricati dall'applicazione.
 - I `.gitignore` chiariscono quali file non si versionano: Spring esclude artefatti/IDE e anche `src/main/resources/application.properties` (file presente localmente ma ignorato); il catalogo esclude `.local/` e il context Tomcat privato `src/main/webapp/META-INF/context.xml`. I file runtime ignorati possono essere necessari sulla macchina per avviare lo stack, ma non sono un sostituto della configurazione documentata.
@@ -496,7 +471,6 @@ Questa sezione approfondisce il contenuto interno delle classi che implementano 
 | HTML5, CSS, JavaScript e jQuery 3.7.1 | UI statica servita da Spring. Le pagine includono jQuery da CDN; gli script applicativi parsano XML e aggiornano DOM/interazioni. |
 | Maven e Maven Wrapper | Build, gestione dipendenze, test, packaging; consente di ripetere i comandi Maven su Windows con `mvnw.cmd`. |
 | JUnit 6.1.3 (catalogo) e test Spring Boot | Test unitari XML e test di caricamento contesto nei due progetti. |
-| PowerShell (`start-local.ps1`) | Avvio integrato dello stack su Windows, provisioning DB e controlli smoke HTTP. |
 
 ### Dipendenze dichiarate nei POM
 

@@ -8,7 +8,7 @@ Documento di riferimento per **tutti i test** del progetto: test automatici e pr
 |---|---|---|---|
 | `shop404-cart-orders` | Spring Boot (Java 17) | `http://localhost:8080` | UI pubblica, carrello, checkout, storico ordini, proxy catalogo/immagini |
 | `shop-product-catalog` | Jakarta EE / Tomcat 11 | `http://localhost:8081/shop404-product-catalog` | Catalogo XML, magazzino, admin CRUD prodotti |
-| MySQL | database | `127.0.0.1` (porta configurata nei due moduli; lo stack locale usa `start-local.ps1`) | Due schema: `shop404_product_catalog`, `shop404_cart_orders` |
+| MySQL | database | `127.0.0.1` (porta configurata nei due moduli) | Due schema: `shop404_product_catalog`, `shop404_cart_orders` |
 
 Pagine frontend servite da Spring (`http://localhost:8080`):
 
@@ -28,16 +28,9 @@ Pagine admin Jakarta (Tomcat):
 ## 0. Prerequisiti
 
 1. MySQL attivo con i due schema creati (vedi sezione 5 per il reset).
-2. Token interno configurato **uguale su entrambi i servizi** come variabile d'ambiente `SHOP404_CATALOG_INTERNAL_TOKEN` (nello stack locale i valori sono generati e conservati in `.local/local-secrets.properties`).
+2. Token interno configurato **uguale su entrambi i servizi** come variabile d'ambiente `SHOP404_CATALOG_INTERNAL_TOKEN`.
 3. Credenziali admin Jakarta configurate in `META-INF/context.xml` / `AppConfig` (username/password admin: non reportate qui per sicurezza).
-4. Avvio completo dello stack locale (consigliato):
-
-```powershell
-cd shop-product-catalog
-.\start-local.ps1          # avvia MySQL, Tomcat Catalogo (:8081) e Spring (:8080)
-```
-
-In alternativa, i due moduli si avviano separatamente (`.\mvnw.cmd spring-boot:run` per Spring; deploy del WAR Jakarta su Tomcat).
+4. Avvio locale: avvia MySQL e crea database/utenti; applica `shop-product-catalog/src/main/resources/sql/schema.sql` e `seed.sql`; avvia Spring Boot da `Shop404CartOrdersApplication` (:8080) e deploy del WAR Jakarta su Tomcat (:8081), ad esempio dalle run configuration di IntelliJ. Imposta `SHOP404_CATALOG_INTERNAL_TOKEN` con lo stesso valore per entrambi i servizi.
 
 Verifica rapida che tutto risponda:
 
@@ -457,8 +450,6 @@ mysql -u root -p < shop404-cart-orders/src/main/resources/schema.sql
 ```
 
 Stato atteso dopo reset: catalogo con 5 categorie e 25 prodotti; carrelli/ordini vuoti.
-
-Per un database esistente creato con una versione precedente dello schema Spring, applicare `shop404-cart-orders/src/main/resources/database/migration-rm-anonymous-key.sql`.
 
 ## 6. Validazione XML (opzionale)
 

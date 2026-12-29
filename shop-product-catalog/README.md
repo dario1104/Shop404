@@ -14,7 +14,7 @@ Servizio WAR per Tomcat 11 (Jakarta Servlet 6.1, JSP/JSTL, JDBC) che espone il c
 
 ## Database e configurazione
 
-1. Eseguire `src/main/resources/database/mysql-admin-setup.sql` come amministratore MySQL, dopo aver sostituito la password segnaposto: crea database e utente applicativo dedicato.
+1. Creare database e utente applicativo MySQL dedicato come amministratore.
 2. Eseguire `src/main/resources/sql/schema.sql` e `src/main/resources/sql/seed.sql` (entrambi rieseguibili: `CREATE TABLE IF NOT EXISTS`, `INSERT IGNORE`; il seed è UTF-8).
 3. Copiare `src/main/webapp/META-INF/context.xml.example` in `$CATALINA_BASE/conf/Catalina/localhost/shop404-product-catalog.xml` e inserire credenziali reali di datasource e amministratore. Il file con i segreti resta fuori dal WAR e non va versionato. Esempio di URL JDBC: `jdbc:mysql://localhost:3306/shop404_product_catalog?connectionTimeZone=Europe/Rome&characterEncoding=UTF-8`.
 
@@ -47,6 +47,6 @@ Le immagini iniziali del catalogo sono incluse nel WAR in `src/main/webapp/image
 
 - Build e test: `.\mvnw.cmd clean package` (JUnit 5, 7 test in 3 classi). Produce `target/shop404-product-catalog.war`.
 - Deploy: copiare il WAR in Tomcat 11 come `shop404-product-catalog.war` con il context XML esterno indicato sopra.
-- Avvio locale completo: dalla cartella `shop404-product-catalog` eseguire `.\start-local.ps1` (aggiungere `-Build` per ricompilare entrambi i progetti). Lo script usa MySQL locale sulla porta 3307 con i due schemi separati, applica schema e seed UTF-8, copia `.local/context.xml` in Tomcat, avvia MySQL/Tomcat/Spring (se non già attivi) e verifica DB, API e proxy. Al primo avvio genera il token interno in `.local/local-secrets.properties` (ignorato da Git) e lo passa a entrambi i servizi. Richiede `.local/context.xml`, le credenziali root MySQL e gli artefatti compilati.
+- Avvio locale: avvia MySQL e crea database/utenti; applica `src/main/resources/sql/schema.sql` e `src/main/resources/sql/seed.sql`; avvia Tomcat con il WAR (credenziali JNDI in `src/main/webapp/META-INF/context.xml`) e Spring Boot dalla cartella `shop404-cart-orders` (main class `Shop404CartOrdersApplication`), ad esempio dalle run configuration di IntelliJ. Imposta `SHOP404_CATALOG_INTERNAL_TOKEN` con lo stesso valore per entrambi i servizi.
 
 Con lo stack locale attivo: UI Shop404 e API Spring su `http://127.0.0.1:8080/`; API catalogo e admin sono sotto `http://127.0.0.1:8081/shop404-product-catalog/` (per esempio `/api/categories` e `/admin/login`). Non c'è una pagina home pubblica custom alla radice del servizio Jakarta: la root del context non è una route applicativa e risponde 404.
