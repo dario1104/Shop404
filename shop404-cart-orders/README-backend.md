@@ -18,9 +18,8 @@ Non è previsto login cliente né registrazione. Il modello resta predisposto pe
 `src/main/resources/application.properties`:
 
 - `server.port=8080`; UI e API Spring sono su `http://localhost:8080/`.
-- `spring.datasource.url`, `username`, `password`: sovrascrivibili con `SHOP404_ORDERS_DB_URL`, `SHOP404_ORDERS_DB_USER`, `SHOP404_ORDERS_DB_PASSWORD`. I valori predefiniti sono quelli dello stack locale (`127.0.0.1:3307`, `connectionTimeZone=Europe/Rome`); in ambienti diversi vanno impostati tramite variabili d'ambiente.
-- `catalog.base-url`: sovrascrivibile con `SHOP404_CATALOG_BASE_URL` (predefinito `http://127.0.0.1:8081/shop404-product-catalog`); `catalog.connect-timeout=3s`, `catalog.read-timeout=5s`.
-- `SHOP404_CATALOG_INTERNAL_TOKEN`: segreto condiviso con il servizio Jakarta, inviato solo per la prenotazione atomica delle quantità in checkout. Lo script locale lo genera e lo conserva in `.local/local-secrets.properties`; in altri ambienti va configurato identico per entrambi i servizi.
+- `spring.datasource.url`, `username`, `password`: valori locali in `application.properties` (MySQL `127.0.0.1:3306`, database `shop404_cart_orders`). Per un altro ambiente modifica quel file; non sono richieste variabili d'Ambiente.
+- `catalog.base-url`: valore locale in `application.properties` (`http://127.0.0.1:8081/shop404-product-catalog`); `catalog.connect-timeout=3s`, `catalog.read-timeout=5s`.
 - Le pagine statiche non definiscono `catalog-image-base-url`: `prodotti.js` usa come fallback `window.location.origin + '/images'`, servito da `CatalogImageProxyController` (`/images/{imageName}` e `/api/catalog/images/{imageName}`) che inoltra le immagini a Jakarta. Per puntare direttamente a Jakarta si può impostare il meta `catalog-image-base-url`.
 - `spring.jpa.hibernate.ddl-auto=validate`, `spring.sql.init.mode=always`: all'avvio esegue `schema.sql` e verifica che lo schema MySQL corrisponda alle entity.
 - `shop404.frontend.origin=http://localhost:8080`: origine ammessa per CORS senza credenziali (`allowCredentials=false`); la UI integrata usa la stessa origine.
@@ -35,9 +34,9 @@ Tutte le API rispondono XML (`application/xml; charset=UTF-8`) salvo gli errori 
 Carrello:
 
 - `GET /api/cart`: restituisce il carrello attivo dell'utente corrente; al primo accesso ne crea uno con id generato dal database. Nessun cookie o header identificativo è atteso dal client.
-- `POST /api/cart/items` con JSON `{"productId": 2, "quantity": 1}`: aggiunge/incrementa il prodotto dopo averne letto il dettaglio dal catalogo via WebClient; restituisce il carrello XML. Prodotto inesistente/disattivato: `404`; dati non validi: `400`; catalogo non raggiungibile: `503`.
-- `PUT /api/cart/items/{productId}` con JSON `{"quantity": 3}`: aggiorna la quantità (`>=1`); `404` se il prodotto non è nel carrello.
-- `DELETE /api/cart/items/{productId}`: rimuove la riga (`204`); `404` se assente.
+- `POST /api/cart/items` con JSON `{"idProdotto": 2, "quantita": 1}`: aggiunge/incrementa il prodotto dopo averne letto il dettaglio dal catalogo via WebClient; restituisce il carrello XML. Prodotto inesistente/disattivato: `404`; dati non validi: `400`; catalogo non raggiungibile: `503`.
+- `PUT /api/cart/items/{idProdotto}` con JSON `{"quantita": 3}`: aggiorna la quantità (`>=1`); `404` se il prodotto non è nel carrello.
+- `DELETE /api/cart/items/{idProdotto}`: rimuove la riga (`204`); `404` se assente.
 - `POST /api/checkout`: ricontrolla via Jakarta la disponibilità e prenota in modo atomico le quantità di tutte le righe. Se un prodotto è disattivato, esaurito o ha stock insufficiente, il catalogo annulla l'intera prenotazione e Spring blocca il checkout con `400`, lasciando le righe nel carrello. Se un prezzo è cambiato rispetto all'ultimo aggiornamento del carrello, risponde `409` con `<codice>PREZZI_MODIFICATI</codice>`, `<totalePrecedente>`, `<totaleAttuale>` e `<variazione>` per prodotto: il frontend avvisa l'utente e chiede conferma, ritentando con `?accettaModifichePrezzo=true` se conferma. Se la prenotazione riesce, crea ordine e righe con snapshot di nome, prezzo unitario, immagine, quantità e subtotale, svuota il carrello, lo marca `CHECKED_OUT`, crea un nuovo carrello attivo e restituisce l'ordine XML.
 
 Ordini:
@@ -47,7 +46,7 @@ Ordini:
 
 Proxy catalogo:
 
-- `GET /api/catalog/categories`, `/api/catalog/products/random?category=...&limit=...`, `/api/catalog/products/{id}`: inoltrano via WebClient le API XML del catalogo, mantenendo status e messaggi (`400`/`404`/`405`/`503`).
+- `GET /api/catalog/categories`, `/api/catalog/products/random?categoria=...`, `/api/catalog/products/{id}`: inoltrano via WebClient le API XML del catalogo, mantenendo status e messaggi (`400`/`404`/`405`/`503`).
 
 Altri errori gestiti: `409` per prezzi modificati in attesa di conferma, `400` per JSON malformato/parametri non validi/tipo errato, `404` per risorse o route inesistenti, `405` per metodo non supportato, `406` per `Accept` non supportato, `415` per `Content-Type` non supportato, `503` per catalogo non disponibile, `500` generico senza dettagli interni. Il frontend mostra i messaggi del server nei casi di errore (catalogo non disponibile, quantità non valida, prodotti non disponibili, ecc.).
 
@@ -58,5 +57,5 @@ Le API mantengono gli stessi nomi di elementi e attributi: JAXB serializza DTO X
 ## Build, test e avvio locale
 
 - Build e test: `.\mvnw.cmd clean package` (8 classi di test: 18 unitari Mockito/JAXB più `contextLoads` che richiede MySQL locale). Produce `target/shop404-cart-orders-0.0.1-SNAPSHOT.jar`.
-- Avvio locale: avvia MySQL e crea database/utenti; applica lo schema Jakarta; avvia Tomcat 11 per il WAR catalogo (:8081) e Spring Boot da `shop404-cart-orders` (:8080), ad esempio dalle run configuration di IntelliJ. Imposta `SHOP404_CATALOG_INTERNAL_TOKEN` uguale per entrambi i servizi.
+- Avvio locale: avvia MySQL e crea database/utenti; applica lo schema Jakarta; avvia Tomcat 11 per il WAR catalogo (:8081) e Spring Boot da `shop404-cart-orders` (:8080), ad esempio dalle run configuration di IntelliJ.
 - UI: `http://127.0.0.1:8080/` (catalogo, carrello, checkout, conferma, storico ordini); gli asset canonici sono inclusi in `src/main/resources/static`.

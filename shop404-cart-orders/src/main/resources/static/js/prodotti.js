@@ -102,7 +102,7 @@ function chiudiSidebarCategorie() {
 
 function caricaProdotti(categoria) {
   var versioneRichiesta = ++versioneRichiestaCatalogo;
-  var url = catalogApiBaseUrl + '/products/random?category=' + encodeURIComponent(categoria);
+  var url = catalogApiBaseUrl + '/products/random?categoria=' + encodeURIComponent(categoria);
 
   $('#elenco-prodotti').empty();
   $('#stato').text('Caricamento prodotti...').show();
@@ -165,7 +165,7 @@ function caricaTutteLeCategorie() {
     }
 
     $.each(categorie, function (indice, categoria) {
-      $.get(catalogApiBaseUrl + '/products/random?category=' + encodeURIComponent(categoria), function (productsXml) {
+      $.get(catalogApiBaseUrl + '/products/random?categoria=' + encodeURIComponent(categoria), function (productsXml) {
         if (versioneRichiesta === versioneRichiestaCatalogo) {
           prodottiPerCategoria[indice] = estraiProdotti(productsXml);
         }
@@ -406,7 +406,7 @@ function aggiungiAlCarrello(prodotto, pulsante) {
     method: 'POST',
     contentType: 'application/json',
     dataType: 'xml',
-    data: JSON.stringify({ productId: Number(prodotto.id), quantity: 1 })
+    data: JSON.stringify({ idProdotto: Number(prodotto.id), quantita: 1 })
   }).done(function () {
     aggiornaContatoreCarrello();
     window.alert('Aggiunto al carrello: ' + prodotto.nome + '.');

@@ -6,6 +6,8 @@
   --bianco: #FFFFFF;
   --bordo: #E2DED6;
   --ombra: 0 6px 18px rgba(20, 42, 50, 0.12);
+  --errore: #9b1c1c;
+  --errore-sfondo: #fff1f0;
 }
 
 * {
@@ -676,8 +678,8 @@ body.modale-aperta { overflow: hidden; }
 .tabella-carrello tbody tr:last-child td {
   border-bottom: none;
 }
-.tabella-carrello .prodotto-non-disponibile { background: #fff1f0; }
-.badge-non-disponibile { display: inline-block; margin-left: .5rem; color: #9b1c1c; font-size: .85rem; }
+.tabella-carrello .prodotto-non-disponibile { background: var(--errore-sfondo); }
+.badge-non-disponibile { display: inline-block; margin-left: .5rem; color: var(--errore); font-size: .85rem; }
 
 .cella-prodotto {
   display: flex;
@@ -874,7 +876,7 @@ body.modale-aperta { overflow: hidden; }
 }
 
 .checkout-messaggio-errore {
-  color: #9b1c1c;
+  color: var(--errore);
 }
 
 .checkout-nota {
@@ -925,7 +927,7 @@ body.modale-aperta { overflow: hidden; }
 }
 
 .ordini-stato-errore {
-  border-left-color: #9b1c1c;
+  border-left-color: var(--errore);
 }
 
 .ordini-riprova {
@@ -1118,7 +1120,7 @@ body.modale-aperta { overflow: hidden; }
 }
 
 .ordine-feedback-errore {
-  color: #9b1c1c;
+  color: var(--errore);
 }
 
 .ordine-senza-prodotti {
@@ -1460,7 +1462,7 @@ body.modale-aperta { overflow: hidden; }
 }
 
 .conferma-errore {
-  color: #9b1c1c;
+  color: var(--errore);
 }
 
 @media (max-width: 520px) {

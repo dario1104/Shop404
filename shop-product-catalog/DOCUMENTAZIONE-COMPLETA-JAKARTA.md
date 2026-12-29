@@ -6,7 +6,7 @@ Documento integrale: per ogni funzionalità, per ogni file, il **codice completo
 
 ## Architettura generale
 
-```
+```text
 HTTP Request → SERVLET → SERVICE → DAO → MODEL → DATABASE MySQL (shop404_product_catalog, porta 3306)
 + XML (JAXB) per API · JSP per admin
 ```
@@ -15,7 +15,7 @@ HTTP Request → SERVLET → SERVICE → DAO → MODEL → DATABASE MySQL (shop4
 
 ## Configurazione
 
-#### `WEB-INF/web.xml`
+### `WEB-INF/web.xml`
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -54,12 +54,11 @@ HTTP Request → SERVLET → SERVICE → DAO → MODEL → DATABASE MySQL (shop4
         <location>/error/error.jsp</location>
     </error-page>
 </web-app>
-
 ```
 
 **Spiegazione:** Descriptor web app: resource-ref JNDI datasource, filter adminAuth, error-page.
 
-#### `META-INF/context.xml`
+### `META-INF/context.xml`
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -69,21 +68,20 @@ HTTP Request → SERVLET → SERVICE → DAO → MODEL → DATABASE MySQL (shop4
               factory="org.apache.tomcat.jdbc.pool.DataSourceFactory"
               driverClassName="com.mysql.cj.jdbc.Driver"
               url="jdbc:mysql://127.0.0.1:3306/shop404_product_catalog?connectionTimeZone=Europe/Rome&amp;characterEncoding=UTF-8"
-              username="shop404_catalog_app" password="3nSaS1LDJimraCWcafx0dkx/NshsB4YEdPTACkmNWRtu2Fdw"
+              username="shop404_catalog_app" password="<<PASSWORD_DB_CATALOG>>"
               maxActive="10" maxIdle="6" maxWait="1000"
               defaultAutoCommit="true" rollbackOnReturn="true"
               testOnBorrow="true" validationQuery="SELECT 1" />
     <Environment name="adminUsername" value="shop404admin"
                   type="java.lang.String" override="false" />
-    <Environment name="adminPassword" value="shop404!"
+    <Environment name="adminPassword" value="<<PASSWORD_ADMIN>>"
                   type="java.lang.String" override="false" />
 </Context>
-
 ```
 
 **Spiegazione:** Context Tomcat: datasource JNDI MySQL porta 3306 + credenziali admin.
 
-#### `sql/schema.sql`
+### `sql/schema.sql`
 
 ```sql
 CREATE DATABASE IF NOT EXISTS shop404_product_catalog
@@ -118,12 +116,11 @@ CREATE TABLE IF NOT EXISTS products (
 
 INSERT IGNORE INTO categories(name) VALUES
  ('elettronica'), ('libri'), ('abbigliamento'), ('casa'), ('sport');
-
 ```
 
 **Spiegazione:** Schema DB shop404_product_catalog: categories, products.
 
-#### `sql/seed.sql`
+### `sql/seed.sql`
 
 ```sql
 -- Catalog seed imported from the existing frontend XML files.
@@ -153,7 +150,6 @@ INSERT IGNORE INTO products (name,description,extended_description,price,brand,i
 INSERT IGNORE INTO products (name,description,extended_description,price,brand,image,category_id,active,stock_quantity) SELECT 'Pallone da calcio Match Pro','Pallone da calcio resistente per allenamenti e partite.','Il pallone Match Pro è pensato per allenamenti e partite su campi in erba. La superficie testurizzata favorisce il controllo e il passaggio durante il gioco.',29.90,'GoalSport','immagini/pallone.jpg',c.id,TRUE,10 FROM categories c WHERE c.name='sport';
 INSERT IGNORE INTO products (name,description,extended_description,price,brand,image,category_id,active,stock_quantity) SELECT 'Manubri Soft Grip','Coppia di manubri con impugnatura antiscivolo.','I manubri Soft Grip sono adatti a esercizi di tonificazione da svolgere a casa o in palestra. L''impugnatura rivestita favorisce una presa confortevole durante l''allenamento.',24.00,'Forma','immagini/manubri.jpg',c.id,TRUE,10 FROM categories c WHERE c.name='sport';
 INSERT IGNORE INTO products (name,description,extended_description,price,brand,image,category_id,active,stock_quantity) SELECT 'Set elastici Fitness Loop','Set di elastici con diverse resistenze per l''allenamento.','Il set Fitness Loop comprende elastici con resistenze diverse per variare gli esercizi di mobilità e tonificazione. Leggeri e compatti, si ripongono facilmente dopo l''uso.',14.90,'Forma','immagini/elastici.jpg',c.id,TRUE,10 FROM categories c WHERE c.name='sport';
-
 ```
 
 **Spiegazione:** Seed con 5 categorie e 25 prodotti.
@@ -162,7 +158,7 @@ INSERT IGNORE INTO products (name,description,extended_description,price,brand,i
 
 ## Funzionalità 1: API Pubbliche Catalogo (XML)
 
-#### `CategoriesXmlServlet.java`
+### `CategoriesXmlServlet.java`
 
 ```java
 package com.shop404.catalog.controller;
@@ -203,12 +199,11 @@ public class CategoriesXmlServlet extends HttpServlet {
         sendXmlError(response, 405, "Metodo non consentito");
     }
 }
-
 ```
 
 **Spiegazione:** init, doGet (categorie XML), sendXml/sendXmlError helper, doPost/doPut/doDelete (405).
 
-#### `ProductRandomXmlServlet.java`
+### `ProductRandomXmlServlet.java`
 
 ```java
 package com.shop404.catalog.controller;
@@ -220,22 +215,20 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 import java.io.IOException;
 
-@WebServlet(urlPatterns = {"/api/products/random", "/api/products.xml"})
+@WebServlet("/api/products/random")
 public class ProductRandomXmlServlet extends HttpServlet {
     private ProductService productService;
     private ProductXmlService productXmlService;
     @Override public void init() { productService = new ProductServiceImpl(); productXmlService = new ProductXmlServiceImpl(); }
     @Override protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        String category = request.getParameter("categoria"); if (category == null) category = request.getParameter("category");
-        String requestedLimit = request.getParameter("limit"); int limit = 0;
+        String category = request.getParameter("categoria");
         try {
             if (category == null || category.isBlank()) { CategoriesXmlServlet.sendXmlError(response, 400, "Specificare la categoria"); return; }
-            if (requestedLimit != null) limit = Integer.parseInt(requestedLimit);
             String normalizedCategory = productService.normalizeCategory(category);
-            String xml = productXmlService.productsXml(normalizedCategory, productService.findRandomActiveProducts(normalizedCategory, limit));
+            String xml = productXmlService.productsXml(normalizedCategory, productService.findRandomActiveProducts(normalizedCategory));
             CategoriesXmlServlet.sendXml(response, xml);
         } catch (IllegalArgumentException e) {
-            CategoriesXmlServlet.sendXmlError(response, 400, "Categoria o limite non valido");
+            CategoriesXmlServlet.sendXmlError(response, 400, "Categoria non valida");
         } catch (CatalogException e) {
             getServletContext().log("Product feed request failed", e); CategoriesXmlServlet.sendXmlError(response, 503, "Catalogo temporaneamente non disponibile");
         }
@@ -254,7 +247,7 @@ public class ProductRandomXmlServlet extends HttpServlet {
 
 **Spiegazione:** doGet (products random per categoria), doPost/doPut/doDelete (405).
 
-#### `ProductDetailXmlServlet.java`
+### `ProductDetailXmlServlet.java`
 
 ```java
 package com.shop404.catalog.controller;
@@ -292,46 +285,24 @@ public class ProductDetailXmlServlet extends HttpServlet {
         CategoriesXmlServlet.sendXmlError(response, 405, "Metodo non consentito");
     }
 }
-
 ```
 
 **Spiegazione:** doGet (dettaglio prodotto per id), doPost/doPut/doDelete (405).
 
-#### `util/ImageStorage.java`
-
-```java
-package com.shop404.catalog.util;
-
-import java.nio.file.Path;
-import java.nio.file.Paths;
-
-/** Directory condivisa per le immagini caricate dagli admin. */
-public final class ImageStorage {
-    private ImageStorage() { }
-
-    public static Path uploadDirectory() {
-        String base = System.getProperty("catalina.base");
-        if (base == null || base.isBlank()) throw new IllegalStateException("Directory immagini non configurata");
-        return Paths.get(base, "shop404-product-images").toAbsolutePath().normalize();
-    }
-}
-```
-
-**Spiegazione:** Directory condivisa per le immagini caricate dagli admin, usata da `AdminProductsServlet` e `ProductImageServlet`.
-
-#### `ProductImageServlet.java`
+### `ProductImageServlet.java`
 
 ```java
 package com.shop404.catalog.controller;
 
-import com.shop404.catalog.util.ImageStorage;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -348,38 +319,45 @@ public class ProductImageServlet extends HttpServlet {
         }
         String name = path.substring(1);
 
-        if (UPLOADED_IMAGE.matcher(name).matches()) {
-            serveUploaded(name, response);
-        } else if (CATALOG_IMAGE.matcher(name).matches()) {
-            serveCatalogAsset(name, response);
+        if (UPLOADED_IMAGE.matcher(name).matches() || CATALOG_IMAGE.matcher(name).matches()) {
+            serveImage(name, response);
         } else {
             CategoriesXmlServlet.sendXmlError(response, 404, "Immagine non trovata");
         }
     }
 
-    private void serveUploaded(String name, HttpServletResponse response) throws IOException {
-        Path root = ImageStorage.uploadDirectory();
-        Path image = root.resolve(name).normalize();
-        if (!image.startsWith(root) || !Files.isRegularFile(image)) {
-            CategoriesXmlServlet.sendXmlError(response, 404, "Immagine non trovata");
-            return;
-        }
-        response.setContentType(contentType(name));
-        response.setHeader("X-Content-Type-Options", "nosniff");
-        response.setContentLengthLong(Files.size(image));
-        try (var input = Files.newInputStream(image); var output = response.getOutputStream()) { input.transferTo(output); }
-    }
-
-    private void serveCatalogAsset(String name, HttpServletResponse response) throws IOException {
-        try (var input = getServletContext().getResourceAsStream("/images/" + name)) {
+    private void serveImage(String name, HttpServletResponse response) throws IOException {
+        InputStream input;
+        long contentLength = -1;
+        if (UPLOADED_IMAGE.matcher(name).matches()) {
+            Path root = uploadDirectory();
+            Path image = root.resolve(name).normalize();
+            if (!image.startsWith(root) || !Files.isRegularFile(image)) {
+                CategoriesXmlServlet.sendXmlError(response, 404, "Immagine non trovata");
+                return;
+            }
+            contentLength = Files.size(image);
+            input = Files.newInputStream(image);
+        } else {
+            input = getServletContext().getResourceAsStream("/images/" + name);
             if (input == null) {
                 CategoriesXmlServlet.sendXmlError(response, 404, "Immagine non trovata");
                 return;
             }
-            response.setContentType(contentType(name));
-            response.setHeader("X-Content-Type-Options", "nosniff");
-            input.transferTo(response.getOutputStream());
         }
+
+        response.setContentType(contentType(name));
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        if (contentLength >= 0) response.setContentLengthLong(contentLength);
+        try (input; var output = response.getOutputStream()) {
+            input.transferTo(output);
+        }
+    }
+
+    private static Path uploadDirectory() {
+        String base = System.getProperty("catalina.base");
+        if (base == null || base.isBlank()) throw new IllegalStateException("Directory immagini non configurata");
+        return Paths.get(base, "shop404-product-images").toAbsolutePath().normalize();
     }
 
     private static String contentType(String name) {
@@ -402,9 +380,9 @@ public class ProductImageServlet extends HttpServlet {
 }
 ```
 
-**Spiegazione:** Servlet immagini prodotto.
+**Spiegazione:** Servlet immagini prodotto; serveImage gestisce uploaded e immagini del catalogo.
 
-#### `ProductXmlService.java + impl`
+### `ProductXmlService.java + impl`
 
 ```java
 package com.shop404.catalog.service;
@@ -419,12 +397,11 @@ public interface ProductXmlService {
     String productXml(Product product);
     String categoriesXml(List<Category> categories);
 }
-
 ```
 
 **Spiegazione:** Interfaccia serializzazione XML catalogo.
 
-#### `ProductXmlServiceImpl.java`
+### `ProductXmlServiceImpl.java`
 
 ```java
 package com.shop404.catalog.service.impl;
@@ -451,12 +428,11 @@ public class ProductXmlServiceImpl implements ProductXmlService {
         return JaxbXmlCodec.marshal(xml);
     }
 }
-
 ```
 
 **Spiegazione:** Implementazione con CatalogXml JAXB.
 
-#### `ProductService.java + impl`
+### `ProductService.java + impl`
 
 ```java
 package com.shop404.catalog.service;
@@ -469,7 +445,7 @@ import java.util.Optional;
 
 /** Catalog use-case contract. */
 public interface ProductService {
-    List<Product> findRandomActiveProducts(String category, int limit);
+    List<Product> findRandomActiveProducts(String category);
     String normalizeCategory(String category);
     Optional<Product> findActiveProduct(long id);
     List<Category> findCategories();
@@ -486,7 +462,7 @@ public interface ProductService {
 
 **Spiegazione:** Interfaccia casi d'uso catalogo.
 
-#### `ProductServiceImpl.java`
+### `ProductServiceImpl.java`
 
 ```java
 package com.shop404.catalog.service.impl;
@@ -508,9 +484,8 @@ public class ProductServiceImpl implements ProductService {
     private final CategoryDao categories;
     public ProductServiceImpl() { this(new ProductDao(), new CategoryDao()); }
     public ProductServiceImpl(ProductDao products, CategoryDao categories) { this.products = products; this.categories = categories; }
-    @Override public List<Product> findRandomActiveProducts(String category, int limit) {
-        if (limit < 0) throw new IllegalArgumentException("Il limite non può essere negativo");
-        try { return products.findRandomActive(normalizeCategory(category), limit); }
+    @Override public List<Product> findRandomActiveProducts(String category) {
+        try { return products.findRandomActive(normalizeCategory(category)); }
         catch (SQLException e) { throw new CatalogException("Catalogo temporaneamente non disponibile", e); }
     }
     @Override public Optional<Product> findActiveProduct(long id) {
@@ -616,7 +591,7 @@ public class ProductServiceImpl implements ProductService {
 
 **Spiegazione:** findRandomActiveProducts, normalizeCategory, createProduct/updateProduct (duplicate key), reserveStock/releaseStock, validate.
 
-#### `ProductDao.java`
+### `ProductDao.java`
 
 ```java
 package com.shop404.catalog.dao;
@@ -632,13 +607,11 @@ public class ProductDao {
     private static final String COLUMNS = "p.id,p.name,p.description,p.extended_description,p.price,p.brand,p.image,p.category_id,c.name AS category,p.active,p.stock_quantity,p.created_at,p.updated_at";
     private static final String FROM = " FROM products p JOIN categories c ON c.id=p.category_id ";
 
-    public List<Product> findRandomActive(String category, int limit) throws SQLException {
-        String sql = "SELECT " + COLUMNS + FROM + "WHERE p.active=TRUE" + (category == null ? "" : " AND c.name=?") + " ORDER BY RAND()" + (limit > 0 ? " LIMIT ?" : "");
+    public List<Product> findRandomActive(String category) throws SQLException {
+        String sql = "SELECT " + COLUMNS + FROM + "WHERE p.active=TRUE" + (category == null ? "" : " AND c.name=?") + " ORDER BY RAND() LIMIT 5";
         List<Product> products = new ArrayList<>();
         try (Connection c = Database.getConnection(); PreparedStatement s = c.prepareStatement(sql)) {
-            int parameter = 1;
-            if (category != null) s.setString(parameter++, category);
-            if (limit > 0) s.setInt(parameter, limit);
+            if (category != null) s.setString(1, category);
             try (ResultSet r = s.executeQuery()) { while (r.next()) products.add(map(r)); }
         }
         return products;
@@ -756,12 +729,11 @@ public class ProductDao {
         return p;
     }
 }
-
 ```
 
-**Spiegazione:** findRandomActive (SQL RAND()), findActiveById/findAll/findById, insert/update, reserveStock (transazione con stock_quantity>=?), releaseStock, bind/map.
+**Spiegazione:** findRandomActive (SQL RAND() con LIMIT 5), findActiveById/findAll/findById, insert/update, reserveStock (transazione con stock_quantity>=?), releaseStock, bind/map.
 
-#### `CategoryDao.java`
+### `CategoryDao.java`
 
 ```java
 package com.shop404.catalog.dao;
@@ -787,12 +759,11 @@ public class CategoryDao {
         }
     }
 }
-
 ```
 
 **Spiegazione:** DAO categories: findAll, findIdByName.
 
-#### `Database.java`
+### `Database.java`
 
 ```java
 package com.shop404.catalog.dao;
@@ -818,12 +789,11 @@ public final class Database {
         catch (NamingException e) { throw new SQLException("Datasource JNDI non disponibile: " + JNDI_NAME, e); }
     }
 }
-
 ```
 
 **Spiegazione:** Helper JNDI datasource.
 
-#### `Model: Product.java`
+### `Model: Product.java`
 
 ```java
 package com.shop404.catalog.model;
@@ -874,12 +844,11 @@ public class Product {
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }
-
 ```
 
 **Spiegazione:** POJO prodotto con stockQuantity.
 
-#### `Model: Category.java`
+### `Model: Category.java`
 
 ```java
 package com.shop404.catalog.model;
@@ -902,23 +871,21 @@ public class Category {
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
 }
-
 ```
 
 **Spiegazione:** POJO categoria.
 
-#### `Model: StockReservation.java`
+### `Model: StockReservation.java`
 
 ```java
 package com.shop404.catalog.model;
 
 public record StockReservation(long productId, int quantity) { }
-
 ```
 
 **Spiegazione:** Record productId+quantity.
 
-#### `XML: CatalogXml.java`
+### `XML: CatalogXml.java`
 
 ```java
 package com.shop404.catalog.xml;
@@ -1035,12 +1002,11 @@ public final class CatalogXml {
 
     private static String text(String value) { return value == null ? "" : value; }
 }
-
 ```
 
 **Spiegazione:** Classi JAXB Products/ProductData/Categories; availability = active && stock>0 ? Dostupno : Esaurito; include stockQuantity.
 
-#### `XML: JaxbXmlCodec.java`
+### `XML: JaxbXmlCodec.java`
 
 ```java
 package com.shop404.catalog.xml;
@@ -1102,12 +1068,11 @@ public final class JaxbXmlCodec {
         });
     }
 }
-
 ```
 
 **Spiegazione:** Codec marshalling JAXB.
 
-#### `XML: ApiErrorXml.java`
+### `XML: ApiErrorXml.java`
 
 ```java
 package com.shop404.catalog.xml;
@@ -1129,65 +1094,15 @@ public class ApiErrorXml {
         this.message = message == null ? "Errore" : message;
     }
 }
-
 ```
 
 **Spiegazione:** DTO errore <errore><messaggio>.
 
 ---
 
-## Funzionalità 2: Health Check Database
-
-#### `DatabaseHealthServlet.java`
-
-```java
-package com.shop404.catalog.controller;
-
-import com.shop404.catalog.dao.Database;
-import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.HttpServlet;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-
-import java.io.IOException;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-
-/** Endpoint diagnostico minimale per verificare datasource e schema in esecuzione. */
-@WebServlet("/health/db")
-public class DatabaseHealthServlet extends HttpServlet {
-    @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        response.setContentType("application/json");
-        response.setCharacterEncoding("UTF-8");
-
-        try (Connection connection = Database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(
-                     "SELECT DATABASE() AS database_name, COUNT(*) AS product_count FROM products");
-             ResultSet result = statement.executeQuery()) {
-            result.next();
-            response.setStatus(HttpServletResponse.SC_OK);
-            response.getWriter().printf(
-                    "{\"status\":\"UP\",\"database\":\"%s\",\"products\":%d}%n",
-                    result.getString("database_name"), result.getLong("product_count"));
-        } catch (Exception exception) {
-            getServletContext().log("Catalog database health check failed", exception);
-            response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
-            response.getWriter().write("{\"status\":\"DOWN\",\"database\":\"shop404_product_catalog\"}\n");
-        }
-    }
-}
-
-```
-
-**Spiegazione:** doGet (query DATABASE() e COUNT(*), JSON UP/DOWN).
-
----
-
 ## Funzionalità 3: Inventory Reservation/Release
 
-#### `InventoryReservationServlet.java`
+### `InventoryReservationServlet.java`
 
 ```java
 package com.shop404.catalog.controller;
@@ -1203,13 +1118,11 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @WebServlet(urlPatterns = {"/api/inventory/reservations", "/api/inventory/releases"})
 public class InventoryReservationServlet extends HttpServlet {
-    private static final String TOKEN_HEADER = "X-Shop404-Internal-Token";
     private static final int MAX_REQUEST_BYTES = 16 * 1024;
     private ProductService productService;
 
@@ -1218,18 +1131,6 @@ public class InventoryReservationServlet extends HttpServlet {
     }
 
     @Override protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        String configuredToken = System.getenv("SHOP404_CATALOG_INTERNAL_TOKEN");
-        if (configuredToken == null || configuredToken.isBlank()) {
-            getServletContext().log("Inventory reservation token is not configured");
-            CategoriesXmlServlet.sendXmlError(response, 503, "Prenotazione inventario non configurata");
-            return;
-        }
-        String suppliedToken = request.getHeader(TOKEN_HEADER);
-        if (suppliedToken == null || !MessageDigest.isEqual(
-                configuredToken.getBytes(StandardCharsets.UTF_8), suppliedToken.getBytes(StandardCharsets.UTF_8))) {
-            CategoriesXmlServlet.sendXmlError(response, 401, "Richiesta interna non autorizzata");
-            return;
-        }
         if (request.getContentLengthLong() > MAX_REQUEST_BYTES) {
             CategoriesXmlServlet.sendXmlError(response, 413, "Richiesta troppo grande");
             return;
@@ -1297,12 +1198,11 @@ public class InventoryReservationServlet extends HttpServlet {
         CategoriesXmlServlet.sendXmlError(response, 405, "Metodo non consentito");
     }
 }
-
 ```
 
-**Spiegazione:** doPost (verifica token env, header X-Shop404-Internal-Token con MessageDigest, valida XML, reserve/release stock, 204/409/404/503); readRequest; doGet/doPut/doDelete (405).
+**Spiegazione:** doPost (valida XML, reserve/release stock, 204/409/404/503); readRequest; doGet/doPut/doDelete (405).
 
-#### `InventoryReservationXml.java`
+### `InventoryReservationXml.java`
 
 ```java
 package com.shop404.catalog.xml;
@@ -1345,7 +1245,6 @@ public class InventoryReservationXml {
         public int getQuantity() { return quantity; }
     }
 }
-
 ```
 
 **Spiegazione:** JAXB root prenotazione con elementi.
@@ -1354,17 +1253,18 @@ public class InventoryReservationXml {
 
 ## Funzionalità 4: Admin — Autenticazione
 
-#### `AdminLoginServlet.java`
+### `AdminLoginServlet.java`
 
 ```java
 package com.shop404.catalog.controller;
 
-import com.shop404.catalog.config.AppConfig;
 import com.shop404.catalog.filter.AdminAuthFilter;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 import java.io.IOException;
+import javax.naming.InitialContext;
+import javax.naming.NamingException;
 import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 
@@ -1377,8 +1277,8 @@ public class AdminLoginServlet extends HttpServlet {
     @Override protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         request.setCharacterEncoding("UTF-8");
         String username = request.getParameter("username"), password = request.getParameter("password");
-        if (username != null && password != null && constantTimeEquals(username, AppConfig.getAdminUsername())
-                && constantTimeEquals(password, AppConfig.getAdminPassword())) {
+        if (username != null && password != null && constantTimeEquals(username, lookup("java:comp/env/adminUsername"))
+                && constantTimeEquals(password, lookup("java:comp/env/adminPassword"))) {
             AdminAuthFilter.invalidateSession(request);
             request.getSession(true).setAttribute("loggedIn", true);
             response.sendRedirect(request.getContextPath() + "/admin/products");
@@ -1387,40 +1287,45 @@ public class AdminLoginServlet extends HttpServlet {
             request.setAttribute("error", "Credenziali non valide"); doGet(request, response);
         }
     }
+    private static String lookup(String name) {
+        try {
+            Object value = new InitialContext().lookup(name);
+            if (value == null || value.toString().isBlank() || value.toString().startsWith("INSERIRE_LOCALE"))
+                throw new IllegalStateException("Configurazione amministratore mancante: " + name);
+            return value.toString();
+        } catch (NamingException e) { throw new IllegalStateException("Configurazione JNDI non disponibile: " + name, e); }
+    }
+
     private static boolean constantTimeEquals(String left, String right) {
         return MessageDigest.isEqual(left.getBytes(StandardCharsets.UTF_8), right.getBytes(StandardCharsets.UTF_8));
     }
 }
 ```
 
-**Spiegazione:** doGet (redirige se loggedIn), doPost (confronto credenziali tempo costante, imposta loggedIn in sessione), isAuthenticated, constantTimeEquals.
+**Spiegazione:** doGet (redirige se loggedIn), doPost (confronto credenziali tempo costante, imposta loggedIn in sessione), isAuthenticated, lookup, constantTimeEquals.
 
-#### `AdminLogoutServlet.java`
+### `AdminLogoutServlet.java`
 
 ```java
 package com.shop404.catalog.controller;
 
 import com.shop404.catalog.filter.AdminAuthFilter;
 import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.ServletException;
 import jakarta.servlet.http.*;
 import java.io.IOException;
 
 @WebServlet("/admin/logout")
 public class AdminLogoutServlet extends HttpServlet {
-    @Override protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    @Override protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
         AdminAuthFilter.invalidateSession(request);
         response.sendRedirect(request.getContextPath() + "/admin/login");
-    }
-    @Override protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
-        request.getRequestDispatcher("/WEB-INF/views/logout-confirm.jsp").forward(request, response);
     }
 }
 ```
 
-**Spiegazione:** doPost (invalida sessione), doGet (logout-confirm.jsp).
+**Spiegazione:** doGet (invalida la sessione e redirige al login).
 
-#### `AdminAuthFilter.java`
+### `AdminAuthFilter.java`
 
 ```java
 package com.shop404.catalog.filter;
@@ -1458,33 +1363,7 @@ public class AdminAuthFilter implements Filter {
 
 **Spiegazione:** doFilter (verifica loggedIn su /admin/*, redirige login).
 
-#### `AppConfig.java`
-
-```java
-package com.shop404.catalog.config;
-
-import javax.naming.InitialContext;
-import javax.naming.NamingException;
-
-public final class AppConfig {
-    private AppConfig() { }
-    public static String getAdminUsername() { return lookup("java:comp/env/adminUsername"); }
-    public static String getAdminPassword() { return lookup("java:comp/env/adminPassword"); }
-    private static String lookup(String name) {
-        try {
-            Object value = new InitialContext().lookup(name);
-            if (value == null || value.toString().isBlank() || value.toString().startsWith("INSERIRE_LOCALE"))
-                throw new IllegalStateException("Configurazione amministratore mancante: " + name);
-            return value.toString();
-        } catch (NamingException e) { throw new IllegalStateException("Configurazione JNDI non disponibile: " + name, e); }
-    }
-}
-
-```
-
-**Spiegazione:** getAdminUsername/getAdminPassword (JNDI), lookup.
-
-#### `login.jsp`
+### `login.jsp`
 
 ```jsp
 
@@ -1532,49 +1411,15 @@ public final class AppConfig {
     </main>
 </body>
 </html>
-
 ```
 
 **Spiegazione:** Form login admin.
-
-#### `logout-confirm.jsp`
-
-```jsp
-<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<!DOCTYPE html>
-<html lang="it">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#fafafa">
-    <title>Esci | Shop404 Admin</title>
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/css/admin.css">
-</head>
-<body class="admin-page login-page">
-    <main class="login-layout">
-        <p class="admin-label">Amministrazione catalogo</p>
-        <section class="auth-card logout-card" aria-labelledby="logout-title">
-            <p class="eyebrow">Sessione amministratore</p>
-            <h1 id="logout-title">Vuoi uscire?</h1>
-            <p class="muted-copy">La sessione verrà terminata su questo browser.</p>
-            <form method="post" action="${pageContext.request.contextPath}/admin/logout" class="form-stack">
-                <button class="button button-danger button-full" type="submit">Esci dall’area admin</button>
-            </form>
-            <a class="back-link" href="${pageContext.request.contextPath}/admin/products">Annulla e torna ai prodotti</a>
-        </section>
-    </main>
-</body>
-</html>
-
-```
-
-**Spiegazione:** Conferma logout.
 
 ---
 
 ## Funzionalità 5: Admin — Gestione Prodotti (CRUD)
 
-#### `AdminProductsServlet.java`
+### `AdminProductsServlet.java`
 
 ```java
 package com.shop404.catalog.controller;
@@ -1583,7 +1428,6 @@ import com.shop404.catalog.exception.CatalogException;
 import com.shop404.catalog.model.Product;
 import com.shop404.catalog.service.ProductService;
 import com.shop404.catalog.service.impl.ProductServiceImpl;
-import com.shop404.catalog.util.ImageStorage;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
@@ -1597,6 +1441,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.UUID;
@@ -1765,7 +1610,7 @@ public class AdminProductsServlet extends HttpServlet {
             case "gif" -> "gif";
             default -> throw new IllegalArgumentException("Formato immagine non supportato: usa PNG, JPEG o GIF");
         };
-        Path directory = ImageStorage.uploadDirectory();
+        Path directory = uploadDirectory();
         Files.createDirectories(directory);
         String filename = UUID.randomUUID() + "." + extension;
         Path target = directory.resolve(filename).normalize();
@@ -1781,12 +1626,18 @@ public class AdminProductsServlet extends HttpServlet {
         else if (previousImage.startsWith("/images/")) name = previousImage.substring("/images/".length());
         if (name == null || !name.matches("[0-9a-fA-F-]{36}\\.(png|jpg|gif)")) return;
         try {
-            Path directory = ImageStorage.uploadDirectory();
+            Path directory = uploadDirectory();
             Path oldImage = directory.resolve(name).normalize();
             if (oldImage.startsWith(directory)) Files.deleteIfExists(oldImage);
         } catch (IOException | RuntimeException e) {
             getServletContext().log("Impossibile eliminare la vecchia immagine caricata", e);
         }
+    }
+
+    private static Path uploadDirectory() {
+        String base = System.getProperty("catalina.base");
+        if (base == null || base.isBlank()) throw new IllegalStateException("Directory immagini non configurata");
+        return Paths.get(base, "shop404-product-images").toAbsolutePath().normalize();
     }
 
     private void deleteQuietly(Path path) {
@@ -1811,9 +1662,9 @@ public class AdminProductsServlet extends HttpServlet {
 }
 ```
 
-**Spiegazione:** doGet (new/edit/lista), doPost (deactivate/activate/create/update con upload immagine max 5MB validato ImageIO), saveImageFile, fromRequest/fromRequestSafe, parseId, forwardForm, redirectList, deleteReplacedUpload/deleteQuietly.
+**Spiegazione:** doGet (new/edit/lista), doPost (deactivate/activate/create/update con upload immagine max 5MB validato ImageIO), saveImageFile, fromRequest/fromRequestSafe, parseId, forwardForm, redirectList, deleteReplacedUpload/deleteQuietly/uploadDirectory.
 
-#### `products.jsp`
+### `products.jsp`
 
 ```jsp
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
@@ -1832,8 +1683,8 @@ public class AdminProductsServlet extends HttpServlet {
         <header class="admin-topbar">
             <p class="admin-label">Amministrazione catalogo</p>
             <nav class="topbar-actions" aria-label="Navigazione amministratore">
-                <form method="post" action="${pageContext.request.contextPath}/admin/logout">
-                    <button class="button button-outline" type="submit">Logout</button>
+                <form method="get" action="${pageContext.request.contextPath}/admin/logout">
+                    <button class="button" type="submit">Logout</button>
                 </form>
             </nav>
         </header>
@@ -1888,7 +1739,7 @@ public class AdminProductsServlet extends HttpServlet {
                                             <td><span class="category-label"><c:out value="${p.category}"/></span></td>
                                             <td class="price-cell">€ <c:out value="${p.price}"/></td>
                                             <td>
-                                                <span class="stock-badge ${p.stockQuantity gt 0 ? 'stock-available' : 'stock-empty'}">
+                                                <span class="stock-badge">
                                                     <c:out value="${p.stockQuantity}"/>
                                                     <c:choose>
                                                         <c:when test="${p.stockQuantity gt 0}"> disponibili</c:when>
@@ -1897,13 +1748,13 @@ public class AdminProductsServlet extends HttpServlet {
                                                 </span>
                                             </td>
                                             <td>
-                                                <span class="status-badge ${p.active ? 'status-active' : 'status-inactive'}">
+                                                <span class="status-badge">
                                                     <c:out value="${p.active ? 'Attivo' : 'Disattivato'}"/>
                                                 </span>
                                             </td>
                                             <td>
                                                 <div class="row-actions">
-                                                    <a class="button button-small button-outline"
+                                                    <a class="button button-small"
                                                        href="${pageContext.request.contextPath}/admin/products?action=edit&amp;id=${p.id}"
                                                        aria-label="Modifica prodotto ${p.id}">Modifica</a>
                                                     <c:choose>
@@ -1911,7 +1762,7 @@ public class AdminProductsServlet extends HttpServlet {
                                                             <form method="post" action="${pageContext.request.contextPath}/admin/products">
                                                                 <input type="hidden" name="action" value="deactivate">
                                                                 <input type="hidden" name="id" value="${p.id}">
-                                                                <button class="button button-small button-danger-quiet" type="submit"
+                                                                <button class="button button-small" type="submit"
                                                                         aria-label="Disattiva prodotto ${p.id}">Disattiva</button>
                                                             </form>
                                                         </c:when>
@@ -1919,7 +1770,7 @@ public class AdminProductsServlet extends HttpServlet {
                                                             <form method="post" action="${pageContext.request.contextPath}/admin/products">
                                                                 <input type="hidden" name="action" value="activate">
                                                                 <input type="hidden" name="id" value="${p.id}">
-                                                                <button class="button button-small button-success-quiet" type="submit"
+                                                                <button class="button button-small" type="submit"
                                                                         aria-label="Riattiva prodotto ${p.id}">Riattiva</button>
                                                             </form>
                                                         </c:otherwise>
@@ -1940,12 +1791,11 @@ public class AdminProductsServlet extends HttpServlet {
     </div>
 </body>
 </html>
-
 ```
 
 **Spiegazione:** Lista prodotti admin.
 
-#### `product-form.jsp`
+### `product-form.jsp`
 
 ```jsp
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
@@ -2087,7 +1937,6 @@ public class AdminProductsServlet extends HttpServlet {
     </div>
 </body>
 </html>
-
 ```
 
 **Spiegazione:** Form create/modifica prodotto.
@@ -2096,7 +1945,7 @@ public class AdminProductsServlet extends HttpServlet {
 
 ## Gestione Errori
 
-#### `ApiNotFoundServlet.java`
+### `ApiNotFoundServlet.java`
 
 ```java
 package com.shop404.catalog.controller;
@@ -2136,12 +1985,11 @@ public class ApiNotFoundServlet extends HttpServlet {
         CategoriesXmlServlet.sendXmlError(response, HttpServletResponse.SC_NOT_FOUND, "Endpoint API non trovato");
     }
 }
-
 ```
 
 **Spiegazione:** 404 per route API inesistenti.
 
-#### `CatalogException.java`
+### `CatalogException.java`
 
 ```java
 package com.shop404.catalog.exception;
@@ -2151,18 +1999,28 @@ public class CatalogException extends RuntimeException {
     public CatalogException(String message, Throwable cause) { super(message, cause); }
     public CatalogException(String message) { super(message); }
 }
-
 ```
 
 **Spiegazione:** Eccezione custom catalogo.
 
-#### `error/error.jsp`
+### `error/error.jsp`
 
 ```jsp
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8"><title>Errore | Shop404</title></head>
-<body><main><h1>Si è verificato un errore</h1><p>La richiesta non è stata completata. Riprova più tardi.</p><a href="/">Torna al negozio</a></main></body></html>
-
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <title>Errore | Shop404</title>
+</head>
+<body>
+    <main>
+        <h1>Si è verificato un errore</h1>
+        <p>La richiesta non è stata completata. Riprova più tardi.</p>
+        <a href="http://localhost:8080/">Torna al negozio</a>
+    </main>
+</body>
+</html>
 ```
 
 **Spiegazione:** Pagina di errore generica per 400/404/500/503.

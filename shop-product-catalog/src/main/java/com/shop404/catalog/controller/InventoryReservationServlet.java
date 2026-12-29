@@ -11,13 +11,11 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @WebServlet(urlPatterns = {"/api/inventory/reservations", "/api/inventory/releases"})
 public class InventoryReservationServlet extends HttpServlet {
-    private static final String TOKEN_HEADER = "X-Shop404-Internal-Token";
     private static final int MAX_REQUEST_BYTES = 16 * 1024;
     private ProductService productService;
 
@@ -26,18 +24,6 @@ public class InventoryReservationServlet extends HttpServlet {
     }
 
     @Override protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        String configuredToken = System.getenv("SHOP404_CATALOG_INTERNAL_TOKEN");
-        if (configuredToken == null || configuredToken.isBlank()) {
-            getServletContext().log("Inventory reservation token is not configured");
-            CategoriesXmlServlet.sendXmlError(response, 503, "Prenotazione inventario non configurata");
-            return;
-        }
-        String suppliedToken = request.getHeader(TOKEN_HEADER);
-        if (suppliedToken == null || !MessageDigest.isEqual(
-                configuredToken.getBytes(StandardCharsets.UTF_8), suppliedToken.getBytes(StandardCharsets.UTF_8))) {
-            CategoriesXmlServlet.sendXmlError(response, 401, "Richiesta interna non autorizzata");
-            return;
-        }
         if (request.getContentLengthLong() > MAX_REQUEST_BYTES) {
             CategoriesXmlServlet.sendXmlError(response, 413, "Richiesta troppo grande");
             return;

@@ -28,9 +28,9 @@ public class OrderController {
         return XmlResponses.ok(writer.toHistoryXml(orderService.findAll()));
     }
 
-    @GetMapping(value = "/{orderId}", produces = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<String> byId(@PathVariable long orderId) {
-        OrderResponse order = orderService.findById(orderId)
+    @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_XML_VALUE)
+    public ResponseEntity<String> byId(@PathVariable long id) {
+        OrderResponse order = orderService.findById(id)
                 .orElseThrow(() -> new NotFoundException("Ordine non trovato"));
         return XmlResponses.ok(writer.toXml(order));
     }

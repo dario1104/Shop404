@@ -25,9 +25,9 @@ shop404.frontend.origin=http://localhost:8080
 # Utente logico corrente senza login; in futuro sara risolto via autenticazione/sessione.
 shop404.user.id=1
 
-spring.datasource.url=${SHOP404_ORDERS_DB_URL:jdbc:mysql://127.0.0.1:3306/shop404_cart_orders?connectionTimeZone=Europe/Rome}
-spring.datasource.username=${SHOP404_ORDERS_DB_USER:shop404_orders_app}
-spring.datasource.password=${SHOP404_ORDERS_DB_PASSWORD}
+spring.datasource.url=jdbc:mysql://127.0.0.1:3306/shop404_cart_orders?connectionTimeZone=Europe/Rome
+spring.datasource.username=shop404_orders_app
+spring.datasource.password=<<PASSWORD_DB_ORDINI>>
 spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
 
 spring.jpa.hibernate.ddl-auto=validate
@@ -36,7 +36,7 @@ spring.jpa.show-sql=false
 spring.sql.init.mode=always
 spring.sql.init.encoding=UTF-8
 
-catalog.base-url=${SHOP404_CATALOG_BASE_URL:http://127.0.0.1:8081/shop404-product-catalog}
+catalog.base-url=http://127.0.0.1:8081/shop404-product-catalog
 catalog.connect-timeout=3s
 catalog.read-timeout=5s
 ```
@@ -233,7 +233,7 @@ function chiudiSidebarCategorie() {
 
 function caricaProdotti(categoria) {
   var versioneRichiesta = ++versioneRichiestaCatalogo;
-  var url = catalogApiBaseUrl + '/products/random?category=' + encodeURIComponent(categoria);
+  var url = catalogApiBaseUrl + '/products/random?categoria=' + encodeURIComponent(categoria);
 
   $('#elenco-prodotti').empty();
   $('#stato').text('Caricamento prodotti...').show();
@@ -296,7 +296,7 @@ function caricaTutteLeCategorie() {
     }
 
     $.each(categorie, function (indice, categoria) {
-      $.get(catalogApiBaseUrl + '/products/random?category=' + encodeURIComponent(categoria), function (productsXml) {
+      $.get(catalogApiBaseUrl + '/products/random?categoria=' + encodeURIComponent(categoria), function (productsXml) {
         if (versioneRichiesta === versioneRichiestaCatalogo) {
           prodottiPerCategoria[indice] = estraiProdotti(productsXml);
         }
@@ -537,7 +537,7 @@ function aggiungiAlCarrello(prodotto, pulsante) {
     method: 'POST',
     contentType: 'application/json',
     dataType: 'xml',
-    data: JSON.stringify({ productId: Number(prodotto.id), quantity: 1 })
+    data: JSON.stringify({ idProdotto: Number(prodotto.id), quantita: 1 })
   }).done(function () {
     aggiornaContatoreCarrello();
     window.alert('Aggiunto al carrello: ' + prodotto.nome + '.');
@@ -615,15 +615,13 @@ public class CatalogProxyController {
     }
 
     @GetMapping(value = "/products/random", produces = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<String> products(@RequestParam String category,
-                                           @RequestParam(defaultValue = "0") int limit) {
-        if (limit < 0) throw new IllegalArgumentException("limit non può essere negativo");
-        return XmlResponses.ok(productCatalogClient.getRandomProductsXml(category, limit));
+    public ResponseEntity<String> products(@RequestParam String categoria) {
+        return XmlResponses.ok(productCatalogClient.getRandomProductsXml(categoria));
     }
 
-    @GetMapping(value = "/products/{productId}", produces = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<String> product(@PathVariable long productId) {
-        return XmlResponses.ok(productCatalogClient.getProductXml(productId));
+    @GetMapping(value = "/products/{idProdotto}", produces = MediaType.APPLICATION_XML_VALUE)
+    public ResponseEntity<String> product(@PathVariable long idProdotto) {
+        return XmlResponses.ok(productCatalogClient.getProductXml(idProdotto));
     }
 
     @GetMapping(value = "/categories", produces = MediaType.APPLICATION_XML_VALUE)
@@ -634,7 +632,7 @@ public class CatalogProxyController {
 
 ```
 
-**Spiegazione metodi:** products() valida limit e forwarda; product() forwarda dettaglio; categories() forwarda elenco; usa XmlResponses.ok().
+**Spiegazione metodi:** products() forwarda la richiesta; product() forwarda dettaglio; categories() forwarda elenco; usa XmlResponses.ok().
 
 #### `CatalogClientConfig.java`
 
@@ -674,7 +672,7 @@ import com.shop404.cartorders.dto.response.CatalogImage;
 import java.util.List;
 
 public interface ProductCatalogClient {
-    String getRandomProductsXml(String category, int limit);
+    String getRandomProductsXml(String category);
     String getProductXml(long productId);
     String getCategoriesXml();
     CatalogImage getImage(String imageName);
@@ -700,7 +698,6 @@ import com.shop404.cartorders.xml.InventoryReservationXml;
 import com.shop404.cartorders.xml.JaxbXmlCodec;
 import java.time.Duration;
 import java.util.List;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -712,25 +709,21 @@ public class ProductCatalogClientImpl implements ProductCatalogClient {
     private static final java.util.regex.Pattern IMAGE_NAME =
             java.util.regex.Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,100}\\.(png|jpg|jpeg|gif)");
     private final WebClient client;
-    private final String internalToken;
 
-    public ProductCatalogClientImpl(WebClient catalogWebClient,
-            @Value("${SHOP404_CATALOG_INTERNAL_TOKEN:}") String internalToken) {
+    public ProductCatalogClientImpl(WebClient catalogWebClient) {
         client = catalogWebClient;
-        this.internalToken = internalToken;
     }
 
-    @Override public String getRandomProductsXml(String category, int limit) {
-        if (category == null || category.isBlank() || limit < 0)
-            throw new IllegalArgumentException("Categoria o limite non valido");
+    @Override public String getRandomProductsXml(String category) {
+        if (category == null || category.isBlank())
+            throw new IllegalArgumentException("Categoria non valida");
         try {
             return client.get().uri(uri -> {
-                var builder = uri.path("/api/products/random").queryParam("category", category);
-                if (limit > 0) builder.queryParam("limit", limit);
+                var builder = uri.path("/api/products/random").queryParam("categoria", category);
                 return builder.build();
             }).accept(MediaType.APPLICATION_XML).retrieve().bodyToMono(String.class).block(Duration.ofSeconds(8));
         } catch (WebClientResponseException e) {
-            if (e.getStatusCode().value() == 400) throw new IllegalArgumentException("Categoria o limite non valido");
+            if (e.getStatusCode().value() == 400) throw new IllegalArgumentException("Categoria non valida");
             if (e.getStatusCode().value() == 404) throw new NotFoundException("Categoria o catalogo non trovato");
             throw new CatalogUnavailableException("Catalogo non disponibile", e);
         } catch (RuntimeException e) {
@@ -794,11 +787,9 @@ public class ProductCatalogClientImpl implements ProductCatalogClient {
     }
 
     private void postInventory(String path, List<StockReservation> reservations, String conflictMessage) {
-        if (internalToken.isBlank()) throw new CatalogUnavailableException("Token interno del catalogo non configurato");
         String xml = JaxbXmlCodec.marshal(new InventoryReservationXml(reservations));
         try {
             client.post().uri(path)
-                    .header("X-Shop404-Internal-Token", internalToken)
                     .contentType(MediaType.APPLICATION_XML)
                     .bodyValue(xml)
                     .retrieve().toBodilessEntity().block(Duration.ofSeconds(8));
@@ -1038,7 +1029,7 @@ function aggiornamentoCarrello(articolo, nuovaQuantita) {
     method: 'PUT',
     contentType: 'application/json',
     dataType: 'xml',
-    data: JSON.stringify({ quantity: nuovaQuantita })
+    data: JSON.stringify({ quantita: nuovaQuantita })
   }).fail(function (xhr) {
     var messaggio = $(xhr.responseXML).find('messaggio').first().text();
     mostraNotificaCarrello((messaggio ? messaggio + ' ' : '') + 'Il carrello è stato ricaricato.', true);
@@ -1203,15 +1194,15 @@ public class CartController {
         return XmlResponses.ok(cartXmlService.toXml(cart));
     }
 
-    @PutMapping(value = "/items/{productId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<String> update(@PathVariable long productId, @RequestBody UpdateCartItemRequest body) {
-        CartResponse cart = cartService.updateItem(productId, body);
+    @PutMapping(value = "/items/{idProdotto}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_XML_VALUE)
+    public ResponseEntity<String> update(@PathVariable long idProdotto, @RequestBody UpdateCartItemRequest body) {
+        CartResponse cart = cartService.updateItem(idProdotto, body);
         return XmlResponses.ok(cartXmlService.toXml(cart));
     }
 
-    @DeleteMapping("/items/{productId}")
-    public ResponseEntity<Void> remove(@PathVariable long productId) {
-        cartService.removeItem(productId);
+    @DeleteMapping("/items/{idProdotto}")
+    public ResponseEntity<Void> remove(@PathVariable long idProdotto) {
+        cartService.removeItem(idProdotto);
         return ResponseEntity.noContent().build();
     }
 }
@@ -1328,16 +1319,16 @@ public class CartServiceImpl implements CartService {
 
     @Transactional @Override
     public CartResponse addItem(AddCartItemRequest req) {
-        if (req == null || req.productId() == null || req.productId() < 1 || req.quantity() == null || req.quantity() < 1)
+        if (req == null || req.idProdotto() == null || req.idProdotto() < 1 || req.quantita() == null || req.quantita() < 1)
             throw new IllegalArgumentException("Prodotto e quantità positiva obbligatori");
-        CatalogProduct product = CatalogProductReader.read(catalog.getProductXml(req.productId()), req.productId());
+        CatalogProduct product = CatalogProductReader.read(catalog.getProductXml(req.idProdotto()), req.idProdotto());
         if (!product.available()) throw new IllegalArgumentException("Prodotto non disponibile: non è stato aggiunto al carrello");
         Cart cart = activeCart();
-        CartItem item = cart.getItems().stream().filter(i -> i.getProductId().equals(req.productId())).findFirst().orElse(null);
-        long requestedQuantity = item == null ? req.quantity() : (long) item.getQuantity() + req.quantity();
+        CartItem item = cart.getItems().stream().filter(i -> i.getProductId().equals(req.idProdotto())).findFirst().orElse(null);
+        long requestedQuantity = item == null ? req.quantita() : (long) item.getQuantity() + req.quantita();
         if (requestedQuantity > product.stockQuantity())
             throw new IllegalArgumentException("Quantità richiesta superiore alla disponibilità (" + product.stockQuantity() + " disponibili)");
-        if (item == null) cart.addItem(new CartItem(product.id(), product.name(), product.price(), product.image(), req.quantity()));
+        if (item == null) cart.addItem(new CartItem(product.id(), product.name(), product.price(), product.image(), req.quantita()));
         else {
             if (requestedQuantity > Integer.MAX_VALUE) throw new IllegalArgumentException("Quantità non valida");
             item.setQuantity((int) requestedQuantity);
@@ -1347,17 +1338,17 @@ public class CartServiceImpl implements CartService {
 
     @Transactional @Override
     public CartResponse updateItem(long productId, UpdateCartItemRequest req) {
-        if (req == null || req.quantity() == null || req.quantity() < 1)
+        if (req == null || req.quantita() == null || req.quantita() < 1)
             throw new IllegalArgumentException("La quantità deve essere almeno 1");
         CatalogProduct product = CatalogProductReader.read(catalog.getProductXml(productId), productId);
         if (!product.available()) throw new IllegalArgumentException("Prodotto non disponibile: quantità non aggiornata");
-        if (req.quantity() > product.stockQuantity())
+        if (req.quantita() > product.stockQuantity())
             throw new IllegalArgumentException("Quantità richiesta superiore alla disponibilità (" + product.stockQuantity() + " disponibili)");
         Cart cart = activeCart();
         CartItem item = cart.getItems().stream().filter(x -> x.getProductId() == productId).findFirst()
                 .orElseThrow(() -> new NotFoundException("Prodotto non presente nel carrello"));
         item.refreshSnapshot(product.name(), product.price(), product.image());
-        item.setQuantity(req.quantity());
+        item.setQuantity(req.quantita());
         return map(carts.save(cart));
     }
 
@@ -2297,7 +2288,7 @@ $(function () {
         method: 'POST',
         contentType: 'application/json',
         dataType: 'xml',
-        data: JSON.stringify({ productId: idProdotto, quantity: quantita })
+        data: JSON.stringify({ idProdotto: idProdotto, quantita: quantita })
       }).done(function () {
         feedback.text('Aggiunto al carrello.');
         aggiornaContatoreCarrello();
@@ -2456,9 +2447,9 @@ public class OrderController {
         return XmlResponses.ok(writer.toHistoryXml(orderService.findAll()));
     }
 
-    @GetMapping(value = "/{orderId}", produces = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<String> byId(@PathVariable long orderId) {
-        OrderResponse order = orderService.findById(orderId)
+    @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_XML_VALUE)
+    public ResponseEntity<String> byId(@PathVariable long id) {
+        OrderResponse order = orderService.findById(id)
                 .orElseThrow(() -> new NotFoundException("Ordine non trovato"));
         return XmlResponses.ok(writer.toXml(order));
     }
@@ -2930,7 +2921,7 @@ public class Shop404CartOrdersApplication {
 ```java
 package com.shop404.cartorders.dto.request;
 
-public record AddCartItemRequest(Long productId, Integer quantity) { }
+public record AddCartItemRequest(Long idProdotto, Integer quantita) { }
 
 ```
 
@@ -2941,7 +2932,7 @@ public record AddCartItemRequest(Long productId, Integer quantity) { }
 ```java
 package com.shop404.cartorders.dto.request;
 
-public record UpdateCartItemRequest(Integer quantity) { }
+public record UpdateCartItemRequest(Integer quantita) { }
 
 ```
 

@@ -14,8 +14,8 @@
         <header class="admin-topbar">
             <p class="admin-label">Amministrazione catalogo</p>
             <nav class="topbar-actions" aria-label="Navigazione amministratore">
-                <form method="post" action="${pageContext.request.contextPath}/admin/logout">
-                    <button class="button button-outline" type="submit">Logout</button>
+                <form method="get" action="${pageContext.request.contextPath}/admin/logout">
+                    <button class="button" type="submit">Logout</button>
                 </form>
             </nav>
         </header>
@@ -70,7 +70,7 @@
                                             <td><span class="category-label"><c:out value="${p.category}"/></span></td>
                                             <td class="price-cell">€ <c:out value="${p.price}"/></td>
                                             <td>
-                                                <span class="stock-badge ${p.stockQuantity gt 0 ? 'stock-available' : 'stock-empty'}">
+                                                <span class="stock-badge">
                                                     <c:out value="${p.stockQuantity}"/>
                                                     <c:choose>
                                                         <c:when test="${p.stockQuantity gt 0}"> disponibili</c:when>
@@ -79,13 +79,13 @@
                                                 </span>
                                             </td>
                                             <td>
-                                                <span class="status-badge ${p.active ? 'status-active' : 'status-inactive'}">
+                                                <span class="status-badge">
                                                     <c:out value="${p.active ? 'Attivo' : 'Disattivato'}"/>
                                                 </span>
                                             </td>
                                             <td>
                                                 <div class="row-actions">
-                                                    <a class="button button-small button-outline"
+                                                    <a class="button button-small"
                                                        href="${pageContext.request.contextPath}/admin/products?action=edit&amp;id=${p.id}"
                                                        aria-label="Modifica prodotto ${p.id}">Modifica</a>
                                                     <c:choose>
@@ -93,7 +93,7 @@
                                                             <form method="post" action="${pageContext.request.contextPath}/admin/products">
                                                                 <input type="hidden" name="action" value="deactivate">
                                                                 <input type="hidden" name="id" value="${p.id}">
-                                                                <button class="button button-small button-danger-quiet" type="submit"
+                                                                <button class="button button-small" type="submit"
                                                                         aria-label="Disattiva prodotto ${p.id}">Disattiva</button>
                                                             </form>
                                                         </c:when>
@@ -101,7 +101,7 @@
                                                             <form method="post" action="${pageContext.request.contextPath}/admin/products">
                                                                 <input type="hidden" name="action" value="activate">
                                                                 <input type="hidden" name="id" value="${p.id}">
-                                                                <button class="button button-small button-success-quiet" type="submit"
+                                                                <button class="button button-small" type="submit"
                                                                         aria-label="Riattiva prodotto ${p.id}">Riattiva</button>
                                                             </form>
                                                         </c:otherwise>

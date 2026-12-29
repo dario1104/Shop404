@@ -50,11 +50,11 @@ Non esistono login, registrazione o account cliente. Nel database Spring c'è un
 
 ### Avvio locale
 
-Avvia MySQL e crea database/utenti; applica `src/main/resources/sql/schema.sql` e `seed.sql` per il catalogo. Avvia Spring Boot dalla main class `Shop404CartOrdersApplication` (porta 8080) e deploy del WAR Jakarta su Tomcat 11 (porta 8081), ad esempio dalle run configuration di IntelliJ. Imposta `SHOP404_CATALOG_INTERNAL_TOKEN` con lo stesso valore per entrambi i servizi. I file `application.properties` e `src/main/webapp/META-INF/context.xml` contengono credenziali locali di sviluppo e non vanno pubblicati.
+Avvia MySQL e crea database/utenti; applica `src/main/resources/sql/schema.sql` e `seed.sql` per il catalogo. Avvia Spring Boot dalla main class `Shop404CartOrdersApplication` (porta 8080) e deploy del WAR Jakarta su Tomcat 11 (porta 8081), ad esempio dalle run configuration di IntelliJ. I file `application.properties` e `src/main/webapp/META-INF/context.xml` contengono le credenziali locali di sviluppo e vanno inclusi nella consegna a cartella/ZIP, non nel repository Git.
 
 ### Configurazione Spring
 
-`src/main/resources/application.properties` imposta la porta `8080`, il datasource Spring, il controllo dello schema tramite Hibernate e l'URL base del catalogo (`http://127.0.0.1:8081/shop404-product-catalog` nell'ambiente locale). URL e credenziali DB possono essere sostituiti tramite le variabili d'ambiente `SHOP404_ORDERS_DB_URL`, `SHOP404_ORDERS_DB_USER` e `SHOP404_ORDERS_DB_PASSWORD`; l'URL catalogo tramite `SHOP404_CATALOG_BASE_URL`.
+`src/main/resources/application.properties` imposta la porta `8080`, il datasource Spring, il controllo dello schema tramite Hibernate e l'URL base del catalogo (`http://127.0.0.1:8081/shop404-product-catalog` nell'ambiente locale). Per un altro ambiente modifica `application.properties`; non sono richieste variabili d'Ambiente.
 
 ### Configurazione Jakarta/Tomcat
 
@@ -73,7 +73,7 @@ Queste prove sono state API/HTTP e statiche: **non** equivalgono a una sessione 
 ### 3.1 Consultazione del catalogo
 
 1. `index.html` carica categorie e prodotti.
-2. `prodotti.js` richiede le categorie a `GET /api/catalog/categories` e i prodotti casuali a `GET /api/catalog/products/random?category=...`.
+2. `prodotti.js` richiede le categorie a `GET /api/catalog/categories` e i prodotti casuali a `GET /api/catalog/products/random?categoria=...`.
 3. `CatalogProxyController` inoltra la richiesta al servizio Jakarta tramite `ProductCatalogClientImpl` e `WebClient`.
 4. Le Servlet Jakarta interrogano il proprio database con DAO JDBC e serializzano le risposte XML tramite JAXB.
 5. Spring restituisce al browser l'XML del catalogo. Il JavaScript crea le card, filtra/ordina localmente, mostra i dettagli e permette di aggiungere un articolo.
@@ -109,28 +109,28 @@ Lo snapshot negli `order_items` è intenzionale: un successivo aggiornamento del
 4. La console consente creazione, modifica, disattivazione logica e riattivazione.
 5. L'upload accetta immagini PNG/JPEG/GIF fino a 5 MB; il formato viene controllato sul contenuto, il file prende un nome UUID e viene salvato sotto `catalina.base/shop404-product-images`.
 6. La Servlet immagini espone il file via HTTP; il browser lo richiede direttamente a Jakarta, senza passare dal gateway Spring.
-7. Il logout avviene con `POST /admin/logout` e invalida la sessione.
+7. Il logout avviene con `GET /admin/logout` e invalida la sessione.
 
 `active` (pubblicazione/attivazione) e `stock_quantity` (disponibilità commerciale) sono distinti: disattivare non cancella la riga SQL; riattivare riporta il prodotto nelle API pubbliche. Stock zero significa esaurito, non cancellato.
 
 ## 4. API e formati
 
-Le API di business restituiscono XML (`application/xml`), inclusi gli errori generati dai servizi Spring e Jakarta. Eccezioni di trasporto: le richieste di modifica carrello hanno corpo JSON, le immagini sono bytes con il relativo `Content-Type` e l'endpoint diagnostico `/health/db` del catalogo restituisce JSON.
+Le API di business restituiscono XML (`application/xml`), inclusi gli errori generati dai servizi Spring e Jakarta. Eccezioni di trasporto: le richieste di modifica carrello hanno corpo JSON, le immagini sono bytes con il relativo `Content-Type`
 
 ### Spring Boot (porta 8080)
 
 | Metodo e percorso | Scopo | Risposta |
 |---|---|---|
 | `GET /api/cart` | Crea/recupera e aggiorna il carrello attivo | XML `<carrello>` |
-| `POST /api/cart/items` | Aggiunge o incrementa `{ "productId": 2, "quantity": 1 }` | XML del carrello |
-| `PUT /api/cart/items/{productId}` | Imposta `{ "quantity": 3 }` (minimo 1) | XML del carrello |
-| `DELETE /api/cart/items/{productId}` | Rimuove la riga | `204` |
+| `POST /api/cart/items` | Aggiunge o incrementa `{ "idProdotto": 2, "quantita": 1 }` | XML del carrello |
+| `PUT /api/cart/items/{idProdotto}` | Imposta `{ "quantita": 3 }` (minimo 1) | XML del carrello |
+| `DELETE /api/cart/items/{idProdotto}` | Rimuove la riga | `204` |
 | `POST /api/checkout` | Verifica disponibilità/prezzi e completa l'acquisto (`accettaModifichePrezzo=true` dopo la conferma) | XML ordine |
 | `GET /api/orders` | Storico ordini dal più recente | XML `<ordini>` |
-| `GET /api/orders/{orderId}` | Dettaglio di un ordine | XML `<ordine>` |
+| `GET /api/orders/{id}` | Dettaglio di un ordine | XML `<ordine>` |
 | `GET /api/catalog/categories` | Proxy categorie | XML |
-| `GET /api/catalog/products/random?category=...&limit=...` | Proxy prodotti casuali | XML |
-| `GET /api/catalog/products/{productId}` | Proxy dettaglio prodotto | XML |
+| `GET /api/catalog/products/random?categoria=...` | Proxy prodotti casuali | XML |
+| `GET /api/catalog/products/{idProdotto}` | Proxy dettaglio prodotto | XML |
 
 Errori applicativi comuni: `400` per dati non validi o checkout bloccato; `404` per una risorsa inesistente; `405` per metodo non supportato; `415`/`406` per media type non supportato/non accettabile; `503` quando il catalogo non è raggiungibile; `500` per errori interni non previsti; `409` quando i prezzi sono cambiati e serve la conferma dell'utente (XML `<errore>` con `<codice>PREZZI_MODIFICATI</codice>`, `<totalePrecedente>`, `<totaleAttuale>` e `<variazione>` per prodotto). Le risposte XML di errore hanno forma `<errore><messaggio>...</messaggio></errore>`.
 
@@ -141,16 +141,14 @@ I percorsi seguenti sono relativi al context path `/shop404-product-catalog`:
 | Metodo e percorso | Scopo |
 |---|---|
 | `GET /api/categories` | Elenco categorie XML |
-| `GET /api/products/random?category=elettronica&limit=N` | Prodotti acquistabili in ordine casuale; categoria richiesta, `limit` assente o `0` significa senza limite |
-| `GET /api/products.xml?categoria=elettronica` | Alias compatibile; accetta anche `category` |
+| `GET /api/products/random?categoria=elettronica` | Prodotti acquistabili in ordine casuale; categoria richiesta |
 | `GET /api/products/{id}` | Dettaglio di un prodotto attivo, incluso l'esaurito |
 | `GET /images/{filename}` | Immagine seed del catalogo o upload admin |
-| `GET /health/db` | Verifica datasource/schema e conteggio prodotti |
 | `GET /admin/login` / `POST /admin/login` | Form e autenticazione amministratore |
 | `GET /admin/products` | Elenco amministrativo |
 | `GET /admin/products?action=new` oppure `action=edit&id=...` | Form creazione/modifica |
 | `POST /admin/products` | Creazione, modifica, disattivazione o riattivazione via `action` |
-| `GET /admin/logout` / `POST /admin/logout` | Conferma e terminazione sessione |
+| `GET /admin/logout` | Termina la sessione e redirige al login |
 
 Le API pubbliche sono in sola lettura. I metodi non ammessi rispondono con `405` XML; un percorso `/api/*` sconosciuto viene gestito dal fallback XML (HEAD imposta 404 senza body). Il dettaglio pubblico esclude i disattivati ma include i prodotti attivi con stock zero.
 
@@ -279,16 +277,13 @@ L'amministrazione modifica il catalogo senza creare riferimenti relazionali al D
 
 ### Java
 
-- `config/AppConfig.java`: recupera le credenziali admin da JNDI e rifiuta configurazioni mancanti/segnaposto.
-- `util/ImageStorage.java`: directory condivisa per le immagini caricate dagli admin.
 - `controller/CategoriesXmlServlet.java`: espone categorie XML e helper condivisi per risposte/errori XML.
-- `controller/ProductRandomXmlServlet.java`: feed casuale per categoria, alias legacy e gestione dei parametri/metodi HTTP.
+- `controller/ProductRandomXmlServlet.java`: feed casuale per categoria e gestione dei parametri/metodi HTTP.
 - `controller/ProductDetailXmlServlet.java`: dettaglio XML di un prodotto attivo identificato dal path.
 - `controller/AdminLoginServlet.java`: mostra il login e autentica l'unico amministratore configurato.
-- `controller/AdminLogoutServlet.java`: mostra la conferma logout e invalida la sessione in POST.
+- `controller/AdminLogoutServlet.java`: invalida la sessione con GET e redirige al login.
 - `controller/AdminProductsServlet.java`: operazioni console per elenco, creazione, modifica, disattivazione/riattivazione e upload immagini.
 - `controller/ProductImageServlet.java`: serve via HTTP le immagini UUID presenti nella directory gestita dal servizio.
-- `controller/DatabaseHealthServlet.java`: diagnostica datasource e accesso allo schema catalogo.
 - `controller/ApiNotFoundServlet.java`: restituisce errori XML per endpoint `/api/*` non mappati.
 - `filter/AdminAuthFilter.java`: protegge `/admin/*` controllando `loggedIn` nella sessione HTTP.
 - `dao/Database.java`: lookup del datasource JNDI e apertura connessioni JDBC.
@@ -312,10 +307,9 @@ L'amministrazione modifica il catalogo senza creare riferimenti relazionali al D
 - `src/main/webapp/WEB-INF/views/login.jsp`: form login amministratore.
 - `src/main/webapp/WEB-INF/views/products.jsp`: elenco prodotti admin e azioni per nuova voce, modifica, disattiva, riattiva e logout.
 - `src/main/webapp/WEB-INF/views/product-form.jsp`: form multipart per dati prodotto, immagine, stato e stock.
-- `src/main/webapp/WEB-INF/views/logout-confirm.jsp`: conferma dell'uscita dall'area amministrativa.
 - `src/main/webapp/css/admin.css`: stile condiviso responsive della console; definisce griglie, tabella, badge stato/stock, form, messaggi, pulsanti e layout mobile.
 
-Le JSP amministrative sono sotto `WEB-INF`, quindi non accessibili direttamente come file statici: vengono inoltrate dalle Servlet dopo il controllo della sessione. `login.jsp`, `products.jsp`, `product-form.jsp` e `logout-confirm.jsp` condividono `css/admin.css`; le azioni e i campi dei form mantengono le stesse Servlet e gli stessi parametri backend. Non c'è una home page custom del servizio Jakarta: la root del context non è una route applicativa e risponde 404. Per il negozio si usa la UI Spring su 8080. `error.jsp` rimanda direttamente a quella UI.
+Le JSP amministrative sono sotto `WEB-INF`, quindi non accessibili direttamente come file statici: vengono inoltrate dalle Servlet dopo il controllo della sessione. `login.jsp`, `products.jsp` e `product-form.jsp` condividono `css/admin.css`; le azioni e i campi dei form mantengono le stesse Servlet e gli stessi parametri backend. Non c'è una home page custom del servizio Jakarta: la root del context non è una route applicativa e risponde 404. Per il negozio si usa la UI Spring su 8080. `error.jsp` rimanda direttamente a quella UI.
 
 ### Test catalogo
 
@@ -368,9 +362,9 @@ Questa sezione approfondisce il contenuto interno delle classi che implementano 
 |---|---|
 | `Shop404CartOrdersApplication.java` | `main()` invoca `SpringApplication.run`; `@SpringBootApplication` abilita configurazione automatica e scansione dei componenti dal package radice. |
 | `config/CatalogClientConfig.java` | Il bean `catalogWebClient` legge URL e timeout dalle properties, configura Reactor Netty con timeout di connessione e risposta e restituisce il client condiviso. |
-| `controller/CartController.java` | Mappa `GET /api/cart`, `POST /items`, `PUT /items/{productId}` e `DELETE /items/{productId}`. Delega i casi d'uso al `CartService`, che opera sul carrello attivo dell'utente corrente, e restituisce XML. |
+| `controller/CartController.java` | Mappa `GET /api/cart`, `POST /items`, `PUT /items/{idProdotto}` e `DELETE /items/{idProdotto}`. Delega i casi d'uso al `CartService`, che opera sul carrello attivo dell'utente corrente, e restituisce XML. |
 | `controller/CheckoutController.java` | `POST /api/checkout` chiama il servizio checkout (con flag opzionale `accettaModifichePrezzo`) e serializza l'ordine in XML; il nuovo carrello attivo viene creato dal service. |
-| `controller/OrderController.java` | `GET /api/orders` recupera lo storico e `GET /api/orders/{orderId}` il singolo ordine; converte i DTO in XML con `OrderXmlWriter`. |
+| `controller/OrderController.java` | `GET /api/orders` recupera lo storico e `GET /api/orders/{id}` il singolo ordine; converte i DTO in XML con `OrderXmlWriter`. |
 | `controller/CatalogProxyController.java` | Espone proxy di categorie, prodotti casuali e dettaglio prodotto; le immagini vengono caricate direttamente dal browser dal servizio Jakarta. |
 | `service/CartService.java`, `CheckoutService.java`, `OrderService.java`, `ProductCatalogClient.java`, `CartXmlService.java` | Interfacce dei casi d'uso e dell'integrazione esterna: definiscono i metodi che controller e implementazioni devono rispettare senza accoppiare la UI al database o al client HTTP concreto. |
 | `service/impl/CartServiceImpl.java` | Trova o crea il carrello attivo, aggiunge/incrementa prodotti, aggiorna e rimuove quantità. Per il catalogo usa il client HTTP; tramite JAXB interpreta l'XML del dettaglio, aggiorna lo snapshot del prodotto e calcola disponibilità e totale. |
@@ -393,8 +387,8 @@ Questa sezione approfondisce il contenuto interno delle classi che implementano 
 | `repository/CartRepository.java` | Estende `JpaRepository`; query `findActiveByUser` e `findActiveByUserForCheckout` (lock) caricano il carrello ACTIVE dell'utente corrente con le righe (`EntityGraph`). |
 | `repository/OrderRepository.java` | Estende `JpaRepository`; recupera lo storico in ordine decrescente di data e carica le righe per storico/dettaglio con `EntityGraph`. |
 | `repository/UserRepository.java` | Repository JPA standard per ottenere il record dell'utente logico. |
-| `dto/request/AddCartItemRequest.java` | Record con `productId` e `quantity`, deserializzato dal JSON dell'aggiunta. |
-| `dto/request/UpdateCartItemRequest.java` | Record con la nuova `quantity`. |
+| `dto/request/AddCartItemRequest.java` | Record con `idProdotto` e `quantita`, deserializzato dal JSON dell'aggiunta. |
+| `dto/request/UpdateCartItemRequest.java` | Record con la nuova `quantita`. |
 | `dto/response/CartItemResponse.java` | Dati di una riga presentata alla UI: ID, nome, prezzo, immagine, quantità, subtotale e disponibilità corrente. |
 | `dto/response/CartResponse.java` | Lista righe e totale calcolato; non è un'entità JPA. |
 | `dto/response/OrderResponse.java` | ID, data, stato, totale e lista di righe storiche. |
@@ -404,26 +398,24 @@ Questa sezione approfondisce il contenuto interno delle classi che implementano 
 
 | File | Contenuto e ruolo concreto |
 |---|---|
-| `config/AppConfig.java` | Fa lookup JNDI delle due credenziali admin. Se il valore manca, è vuoto o contiene il segnaposto, interrompe l'operazione invece di accettare una configurazione incompleta. |
 | `controller/CategoriesXmlServlet.java` | `doGet` chiede le categorie al service e le restituisce XML UTF-8. Contiene anche gli helper usati dalle altre Servlet per risposte XML e `<errore><messaggio>...`. |
-| `controller/ProductRandomXmlServlet.java` | Gestisce `/api/products/random` e `/api/products.xml`. Legge `category` o l'alias `categoria`, interpreta `limit`, normalizza la categoria e usa il service; gli altri metodi rispondono 405 XML. |
+| `controller/ProductRandomXmlServlet.java` | Gestisce `/api/products/random`. Legge `categoria`, normalizza la categoria e usa il service; gli altri metodi rispondono 405 XML. |
 | `controller/ProductDetailXmlServlet.java` | Interpreta l'ID dal path `/api/products/{id}`, rifiuta path malformati, recupera solo prodotti attivi e restituisce 404/400/503 XML quando opportuno. |
 | `controller/AdminLoginServlet.java` | `doGet` mostra il form o reindirizza un utente già autenticato; `doPost` confronta credenziali configurate con `MessageDigest.isEqual`, invalida una vecchia sessione e imposta `loggedIn=true` in una nuova. |
 | `filter/AdminAuthFilter.java` | Intercetta `/admin/*`; lascia passare il login, per le altre route richiede la sessione e il flag booleano esatto `loggedIn=true`, altrimenti reindirizza. |
 | `controller/AdminProductsServlet.java` | `doGet` elenca prodotti o carica il form nuovo/modifica. `doPost` interpreta l'azione, valida/costruisce il modello, gestisce create/update/deactivate/activate e mostra gli errori nel form. I metodi privati validano ID e input, salvano upload raster UUID e rimuovono file appena caricati se il salvataggio fallisce. |
 | `controller/ProductImageServlet.java` | Accetta solo nomi UUID con estensione permessa, normalizza il percorso e verifica che il file stia nella directory immagini e sia regolare; restituisce bytes, MIME coerente e header `nosniff`. |
 | `controller/ApiNotFoundServlet.java` | Fallback `/api/*` che mantiene la risposta XML anche quando l'endpoint non esiste; i metodi HTTP espliciti restituiscono 404 XML. |
-| `controller/DatabaseHealthServlet.java` | Esegue una query breve sul datasource per controllare database e numero prodotti; restituisce JSON UP/DOWN solo per diagnostica, non è un endpoint di catalogo. |
 | `dao/Database.java` | Risolve `jdbc/shop404Catalog` attraverso `InitialContext` e apre una connessione dal pool Tomcat. |
 | `dao/CategoryDao.java` | Legge categorie ordinate per nome e cerca l'ID categoria usando connessione/statement parametrizzati. |
 | `dao/ProductDao.java` | Contiene le query SQL: prodotti casuali acquistabili, dettaglio pubblico attivo, elenco/dettaglio admin, insert/update, disattivazione e riattivazione. Mappa le colonne nel modello e lega i parametri con `PreparedStatement`. |
 | `service/ProductService.java` e `ProductXmlService.java` | Contratti per consultazione/modifica del catalogo e serializzazione XML. |
-| `service/impl/ProductServiceImpl.java` | Verifica limiti, ID, nome, prezzo, stock e categoria; normalizza la categoria per la ricerca casuale; traduce SQL exception in `CatalogException`. |
+| `service/impl/ProductServiceImpl.java` | Verifica ID, nome, prezzo, stock e categoria; normalizza la categoria per la ricerca casuale; traduce SQL exception in `CatalogException`. |
 | `service/impl/ProductXmlServiceImpl.java` | Mappa feed, dettaglio e categorie su DTO JAXB e converte stock/attivazione in `Disponibile` o `Esaurito`. |
 | `model/Product.java` | Oggetto Java semplice con ID, descrizioni, prezzo, brand, immagine, categoria, stato, quantità stock e timestamp. |
 | `model/Category.java` | Oggetto Java semplice con ID, nome e descrizione categoria. |
 | `exception/CatalogException.java` | Runtime exception usata dal service per riportare errori DB/operazioni al controller senza esporre JDBC alla Servlet. |
-| `controller/AdminLogoutServlet.java` | `GET` mostra conferma; `POST` invalida la sessione e torna alla pagina login. |
+| `controller/AdminLogoutServlet.java` | `GET` invalida la sessione e torna alla pagina login. |
 
 ### File database, interfaccia e amministrazione: contenuti precisi
 
@@ -440,7 +432,7 @@ Questa sezione approfondisce il contenuto interno delle classi che implementano 
 - I documenti HTML caricano jQuery 3.7.1 da `code.jquery.com`; se la rete/CDN non è raggiungibile, gli script UI che dipendono da jQuery non possono avviarsi anche se le API backend restano disponibili.
 - **Le immagini prodotto `.jpg`** sono incluse nel WAR Jakarta; logo, favicon e icona carrello `.svg` sono asset UI serviti da Spring.
 - **`prodotti.xsd` e `carrello.xsd`** sono gli schemi per verificare struttura e tipi degli XML attesi dal browser.
-- **`login.jsp`** raccoglie username/password e mostra messaggi; **`products.jsp`** rende tabella admin e azioni POST; **`product-form.jsp`** invia `multipart/form-data` con campi descrittivi, categoria, prezzo, stato, stock e file immagine; **`logout-confirm.jsp`** chiede conferma prima del POST.
+- **`login.jsp`** raccoglie username/password e mostra messaggi; **`products.jsp`** rende tabella admin e azioni POST; **`product-form.jsp`** invia `multipart/form-data` con campi descrittivi, categoria, prezzo, stato, stock e file immagine
 - **`error.jsp`** è una pagina HTML generica e non viene usata dalle API, che hanno il fallback XML; il suo link torna alla UI Spring sulla porta 8080.
 
 ### File di supporto e di build

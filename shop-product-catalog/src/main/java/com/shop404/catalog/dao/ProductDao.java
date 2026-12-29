@@ -11,13 +11,11 @@ public class ProductDao {
     private static final String COLUMNS = "p.id,p.name,p.description,p.extended_description,p.price,p.brand,p.image,p.category_id,c.name AS category,p.active,p.stock_quantity,p.created_at,p.updated_at";
     private static final String FROM = " FROM products p JOIN categories c ON c.id=p.category_id ";
 
-    public List<Product> findRandomActive(String category, int limit) throws SQLException {
-        String sql = "SELECT " + COLUMNS + FROM + "WHERE p.active=TRUE" + (category == null ? "" : " AND c.name=?") + " ORDER BY RAND()" + (limit > 0 ? " LIMIT ?" : "");
+    public List<Product> findRandomActive(String category) throws SQLException {
+        String sql = "SELECT " + COLUMNS + FROM + "WHERE p.active=TRUE" + (category == null ? "" : " AND c.name=?") + " ORDER BY RAND() LIMIT 5";
         List<Product> products = new ArrayList<>();
         try (Connection c = Database.getConnection(); PreparedStatement s = c.prepareStatement(sql)) {
-            int parameter = 1;
-            if (category != null) s.setString(parameter++, category);
-            if (limit > 0) s.setInt(parameter, limit);
+            if (category != null) s.setString(1, category);
             try (ResultSet r = s.executeQuery()) { while (r.next()) products.add(map(r)); }
         }
         return products;

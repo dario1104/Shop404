@@ -9,7 +9,6 @@ import com.shop404.cartorders.xml.InventoryReservationXml;
 import com.shop404.cartorders.xml.JaxbXmlCodec;
 import java.time.Duration;
 import java.util.List;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -21,25 +20,21 @@ public class ProductCatalogClientImpl implements ProductCatalogClient {
     private static final java.util.regex.Pattern IMAGE_NAME =
             java.util.regex.Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,100}\\.(png|jpg|jpeg|gif)");
     private final WebClient client;
-    private final String internalToken;
 
-    public ProductCatalogClientImpl(WebClient catalogWebClient,
-            @Value("${SHOP404_CATALOG_INTERNAL_TOKEN:}") String internalToken) {
+    public ProductCatalogClientImpl(WebClient catalogWebClient) {
         client = catalogWebClient;
-        this.internalToken = internalToken;
     }
 
-    @Override public String getRandomProductsXml(String category, int limit) {
-        if (category == null || category.isBlank() || limit < 0)
-            throw new IllegalArgumentException("Categoria o limite non valido");
+    @Override public String getRandomProductsXml(String category) {
+        if (category == null || category.isBlank())
+            throw new IllegalArgumentException("Categoria non valida");
         try {
             return client.get().uri(uri -> {
-                var builder = uri.path("/api/products/random").queryParam("category", category);
-                if (limit > 0) builder.queryParam("limit", limit);
+                var builder = uri.path("/api/products/random").queryParam("categoria", category);
                 return builder.build();
             }).accept(MediaType.APPLICATION_XML).retrieve().bodyToMono(String.class).block(Duration.ofSeconds(8));
         } catch (WebClientResponseException e) {
-            if (e.getStatusCode().value() == 400) throw new IllegalArgumentException("Categoria o limite non valido");
+            if (e.getStatusCode().value() == 400) throw new IllegalArgumentException("Categoria non valida");
             if (e.getStatusCode().value() == 404) throw new NotFoundException("Categoria o catalogo non trovato");
             throw new CatalogUnavailableException("Catalogo non disponibile", e);
         } catch (RuntimeException e) {
@@ -103,11 +98,9 @@ public class ProductCatalogClientImpl implements ProductCatalogClient {
     }
 
     private void postInventory(String path, List<StockReservation> reservations, String conflictMessage) {
-        if (internalToken.isBlank()) throw new CatalogUnavailableException("Token interno del catalogo non configurato");
         String xml = JaxbXmlCodec.marshal(new InventoryReservationXml(reservations));
         try {
             client.post().uri(path)
-                    .header("X-Shop404-Internal-Token", internalToken)
                     .contentType(MediaType.APPLICATION_XML)
                     .bodyValue(xml)
                     .retrieve().toBodilessEntity().block(Duration.ofSeconds(8));

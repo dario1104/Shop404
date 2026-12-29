@@ -5,7 +5,7 @@ import com.shop404.cartorders.dto.response.CatalogImage;
 import java.util.List;
 
 public interface ProductCatalogClient {
-    String getRandomProductsXml(String category, int limit);
+    String getRandomProductsXml(String category);
     String getProductXml(long productId);
     String getCategoriesXml();
     CatalogImage getImage(String imageName);

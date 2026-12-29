@@ -106,7 +106,7 @@ $(function () {
         method: 'POST',
         contentType: 'application/json',
         dataType: 'xml',
-        data: JSON.stringify({ productId: idProdotto, quantity: quantita })
+        data: JSON.stringify({ idProdotto: idProdotto, quantita: quantita })
       }).done(function () {
         feedback.text('Aggiunto al carrello.');
         aggiornaContatoreCarrello();

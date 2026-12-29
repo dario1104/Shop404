@@ -21,15 +21,13 @@ public class CatalogProxyController {
     }
 
     @GetMapping(value = "/products/random", produces = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<String> products(@RequestParam String category,
-                                           @RequestParam(defaultValue = "0") int limit) {
-        if (limit < 0) throw new IllegalArgumentException("limit non può essere negativo");
-        return XmlResponses.ok(productCatalogClient.getRandomProductsXml(category, limit));
+    public ResponseEntity<String> products(@RequestParam String categoria) {
+        return XmlResponses.ok(productCatalogClient.getRandomProductsXml(categoria));
     }
 
-    @GetMapping(value = "/products/{productId}", produces = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<String> product(@PathVariable long productId) {
-        return XmlResponses.ok(productCatalogClient.getProductXml(productId));
+    @GetMapping(value = "/products/{idProdotto}", produces = MediaType.APPLICATION_XML_VALUE)
+    public ResponseEntity<String> product(@PathVariable long idProdotto) {
+        return XmlResponses.ok(productCatalogClient.getProductXml(idProdotto));
     }
 
     @GetMapping(value = "/categories", produces = MediaType.APPLICATION_XML_VALUE)

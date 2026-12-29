@@ -15,6 +15,9 @@
             <xs:element name="marca" type="xs:string"/>
             <xs:element name="immagine" type="xs:string"/>
             <xs:element name="disponibilita" type="xs:string"/>
+            <xs:element name="stockQuantity">
+              <xs:simpleType><xs:restriction base="xs:integer"><xs:minInclusive value="0"/></xs:restriction></xs:simpleType>
+            </xs:element>
           </xs:sequence></xs:complexType>
         </xs:element>
       </xs:sequence>

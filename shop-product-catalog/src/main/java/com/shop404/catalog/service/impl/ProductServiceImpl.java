@@ -17,9 +17,8 @@ public class ProductServiceImpl implements ProductService {
     private final CategoryDao categories;
     public ProductServiceImpl() { this(new ProductDao(), new CategoryDao()); }
     public ProductServiceImpl(ProductDao products, CategoryDao categories) { this.products = products; this.categories = categories; }
-    @Override public List<Product> findRandomActiveProducts(String category, int limit) {
-        if (limit < 0) throw new IllegalArgumentException("Il limite non può essere negativo");
-        try { return products.findRandomActive(normalizeCategory(category), limit); }
+    @Override public List<Product> findRandomActiveProducts(String category) {
+        try { return products.findRandomActive(normalizeCategory(category)); }
         catch (SQLException e) { throw new CatalogException("Catalogo temporaneamente non disponibile", e); }
     }
     @Override public Optional<Product> findActiveProduct(long id) {

@@ -28,15 +28,12 @@ Pagine admin Jakarta (Tomcat):
 ## 0. Prerequisiti
 
 1. MySQL attivo con i due schema creati (vedi sezione 5 per il reset).
-2. Token interno configurato **uguale su entrambi i servizi** come variabile d'ambiente `SHOP404_CATALOG_INTERNAL_TOKEN`.
-3. Credenziali admin Jakarta configurate in `META-INF/context.xml` / `AppConfig` (username/password admin: non reportate qui per sicurezza).
-4. Avvio locale: avvia MySQL e crea database/utenti; applica `shop-product-catalog/src/main/resources/sql/schema.sql` e `seed.sql`; avvia Spring Boot da `Shop404CartOrdersApplication` (:8080) e deploy del WAR Jakarta su Tomcat (:8081), ad esempio dalle run configuration di IntelliJ. Imposta `SHOP404_CATALOG_INTERNAL_TOKEN` con lo stesso valore per entrambi i servizi.
+2. Credenziali admin Jakarta configurate in `META-INF/context.xml` (username/password admin: non reportate qui per sicurezza).
+3. Avvio locale: avvia MySQL e crea database/utenti; applica `shop-product-catalog/src/main/resources/sql/schema.sql` e `seed.sql`; avvia Spring Boot da `Shop404CartOrdersApplication` (:8080) e deploy del WAR Jakarta su Tomcat (:8081), ad esempio dalle run configuration di IntelliJ.
 
 Verifica rapida che tutto risponda:
 
 ```bash
-curl -s http://localhost:8081/shop404-product-catalog/health/db
-# atteso: {"status":"UP","database":"shop404_product_catalog","products":25}
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/index.html
 # atteso: 200
 ```
@@ -70,7 +67,7 @@ Risultato atteso al 2026-12-27: **19 test, 0 fallimenti** (18 unitari + `context
 1. **`doesNotAddProductWhenCatalogReportsItUnavailable`** — non aggiunge al carrello un prodotto non disponibile.
    *Prova manuale:* da admin Jakarta **disattiva** un prodotto; dal catalogo pubblico (`index.html`) prova ad aggiungerlo → messaggio di errore e il prodotto non entra nel carrello.
 2. **`doesNotAddProductMissingFromCatalog`** — non aggiunge un prodotto inesistente nel catalogo.
-   *Prova manuale:* non riproducibile dalla UI (un prodotto inesistente non è visualizzato). Controllo via API: `POST /api/cart/items` con `{"productId":99999,"quantity":1}` → atteso `404`.
+   *Prova manuale:* non riproducibile dalla UI (un prodotto inesistente non è visualizzato). Controllo via API: `POST /api/cart/items` con `{"idProdotto":99999,"quantita":1}` → atteso `404`.
 3. **`doesNotUpdateQuantityWhenCatalogReportsItUnavailable`** — non aggiorna la quantità se il prodotto non è disponibile.
    *Prova manuale:* aggiungi un prodotto, disattivalo da admin, apri `carrello.html` e prova a modificare la quantità → la modifica viene respinta con errore e la quantità resta invariata.
 4. **`updatesQuantityAndRefreshesSnapshotFromCatalog`** — aggiorna quantità e snapshot da catalogo.
@@ -166,7 +163,7 @@ Risultato atteso al 2026-12-27: **7 test, 0 fallimenti**.
 
 ## 2. Prove manuali backend (API)
 
-Tutte le risposte API sono XML (`application/xml`) tranne `/health/db` (JSON) e le immagini (byte).
+Tutte le risposte API sono XML (`application/xml`), tranne le immagini (byte).
 
 ### 2.1 API pubbliche catalogo — Jakarta `:8081`
 
@@ -175,42 +172,31 @@ Base: `http://localhost:8081/shop404-product-catalog`
 | # | Richiesta | Risultato atteso |
 |---|---|---|
 | 1 | `curl -s http://localhost:8081/shop404-product-catalog/api/categories` | XML `<categorie>` con le 5 categorie |
-| 2 | `curl -s "http://localhost:8081/shop404-product-catalog/api/products/random?category=libri&limit=3"` | XML `<prodotti>` con max 3 prodotti della categoria `libri` |
-| 3 | `curl -s "http://localhost:8081/shop404-product-catalog/api/products.xml?category=libri"` | Alias di #2 (lista prodotti) |
-| 4 | `curl -s http://localhost:8081/shop404-product-catalog/api/products/1` | XML `<prodotto>` dettaglio con nome, prezzo, immagine, disponibilità |
-| 5 | `curl -s http://localhost:8081/shop404-product-catalog/api/products/99999` | `404` XML `<errore><messaggio>...` |
-| 6 | `curl -s http://localhost:8081/shop404-product-catalog/api/inesistente` | `404` XML dal fallback `/api/*` |
-| 7 | `curl -s -X POST http://localhost:8081/shop404-product-catalog/api/categories` | `405` metodo non supportato |
-| 8 | `curl -s http://localhost:8081/shop404-product-catalog/images/t-shirt.jpg -o /dev/null -w "%{http_code}\n"` | `200` e immagine binaria |
-| 9 | `curl -s http://localhost:8081/shop404-product-catalog/images/inesistente.jpg -o /dev/null -w "%{http_code}\n"` | `404` |
+| 2 | `curl -s "http://localhost:8081/shop404-product-catalog/api/products/random?categoria=libri"` | XML `<prodotti>` con i prodotti attivi della categoria `libri` |
+| 3 | `curl -s http://localhost:8081/shop404-product-catalog/api/products/1` | XML `<prodotto>` dettaglio con nome, prezzo, immagine, disponibilità |
+| 4 | `curl -s http://localhost:8081/shop404-product-catalog/api/products/99999` | `404` XML `<errore><messaggio>...` |
+| 5 | `curl -s http://localhost:8081/shop404-product-catalog/api/inesistente` | `404` XML dal fallback `/api/*` |
+| 6 | `curl -s -X POST http://localhost:8081/shop404-product-catalog/api/categories` | `405` metodo non supportato |
+| 7 | `curl -s http://localhost:8081/shop404-product-catalog/images/t-shirt.jpg -o /dev/null -w "%{http_code}\n"` | `200` e immagine binaria |
+| 8 | `curl -s http://localhost:8081/shop404-product-catalog/images/inesistente.jpg -o /dev/null -w "%{http_code}\n"` | `404` |
 
-### 2.2 Health check database — Jakarta
-
-```bash
-curl -s http://localhost:8081/shop404-product-catalog/health/db
-# atteso 200: {"status":"UP","database":"shop404_product_catalog","products":25}
-```
-
-Prova negativa: fermare MySQL → atteso `503` con `{"status":"DOWN",...}`.
-
-### 2.3 Prenotazione/rilascio inventario — Jakarta (endpoint interno)
+### 2.2 Prenotazione/rilascio inventario — Jakarta (endpoint interno)
 
 Endpoint: `POST /api/inventory/reservations` e `POST /api/inventory/releases`.
-Richiedono l'header `X-Shop404-Internal-Token` uguale a `SHOP404_CATALOG_INTERNAL_TOKEN` e body XML.
+Richiedono body XML; non è richiesto alcun token.
 
 ```bash
-TOKEN="inserisci_qui_il_token_interno"
 BODY='<prenotazione><elemento><idProdotto>1</idProdotto><quantita>1</quantita></elemento></prenotazione>'
 
 # Prenotazione valida -> atteso 204
 curl -s -o /dev/null -w "%{http_code}\n" -X POST \
-  -H "X-Shop404-Internal-Token: $TOKEN" -H "Content-Type: application/xml" \
+  -H "Content-Type: application/xml" \
   --data "$BODY" \
   http://localhost:8081/shop404-product-catalog/api/inventory/reservations
 
 # Rilascio (stesso body) -> atteso 204
 curl -s -o /dev/null -w "%{http_code}\n" -X POST \
-  -H "X-Shop404-Internal-Token: $TOKEN" -H "Content-Type: application/xml" \
+  -H "Content-Type: application/xml" \
   --data "$BODY" \
   http://localhost:8081/shop404-product-catalog/api/inventory/releases
 ```
@@ -219,7 +205,6 @@ Casi di errore da verificare:
 
 | Prova | Atteso |
 |---|---|
-| Senza header token o token errato | `401` "Richiesta interna non autorizzata" |
 | `Content-Type: application/json` | `415` "È richiesto XML" |
 | Body XML con `<prenotazione>` vuota | `400` "almeno un prodotto" |
 | Body con > 100 elementi | `400` "supera il limite di prodotti" |
@@ -228,7 +213,7 @@ Casi di errore da verificare:
 | Release di prodotto inesistente | `404` |
 | `GET`/`PUT`/`DELETE` sugli endpoint | `405` |
 
-### 2.4 Admin Jakarta — login, CRUD, upload
+### 2.3 Admin Jakarta — login, CRUD, upload
 
 Via UI (consigliato):
 
@@ -263,7 +248,7 @@ Ulteriori prove admin:
 - Prezzo non numerico o stock non valido → messaggio di validazione nel form.
 - `?action=edit&id=99999` → `404`; `?action=edit&id=abc` → `400`.
 
-### 2.5 API Spring — carrello, checkout, ordini `:8080`
+### 2.4 API Spring — carrello, checkout, ordini `:8080`
 
 Carrello:
 
@@ -273,11 +258,11 @@ curl -s http://localhost:8080/api/cart
 
 # Aggiungi prodotto -> XML carrello aggiornato
 curl -s -X POST -H "Content-Type: application/json" \
-  -d '{"productId":1,"quantity":2}' http://localhost:8080/api/cart/items
+  -d '{"idProdotto":1,"quantita":2}' http://localhost:8080/api/cart/items
 
 # Modifica quantità -> XML carrello aggiornato
 curl -s -X PUT -H "Content-Type: application/json" \
-  -d '{"quantity":3}' http://localhost:8080/api/cart/items/1
+  -d '{"quantita":3}' http://localhost:8080/api/cart/items/1
 
 # Rimuovi riga -> atteso 204
 curl -s -o /dev/null -w "%{http_code}\n" -X DELETE http://localhost:8080/api/cart/items/1
@@ -287,11 +272,11 @@ Casi di errore carrello:
 
 | Prova | Atteso |
 |---|---|
-| `POST /items` con `productId` inesistente | `404` |
+| `POST /items` con `idProdotto` inesistente | `404` |
 | `POST /items` con prodotto disattivato | `400` "Prodotto non disponibile" |
 | `POST /items` con quantità > stock | `400` "Quantità richiesta superiore alla disponibilità" |
 | `POST /items` con JSON malformato o dati mancanti | `400` |
-| `PUT /items/{id}` con `quantity` < 1 | `400` |
+| `PUT /items/{id}` con `quantita` < 1 | `400` |
 | `PUT`/`DELETE` su prodotto non nel carrello | `404` |
 | `PUT /items/abc` (id non numerico) | `400` |
 
@@ -334,7 +319,7 @@ Procedura manuale per il caso **prezzo cambiato**:
 
 ```bash
 curl -s http://localhost:8080/api/catalog/categories
-curl -s "http://localhost:8080/api/catalog/products/random?category=libri&limit=2"
+curl -s "http://localhost:8080/api/catalog/products/random?categoria=libri"
 curl -s http://localhost:8080/api/catalog/products/1
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/images/t-shirt.jpg
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/api/catalog/images/t-shirt.jpg
@@ -417,17 +402,16 @@ Prova negativa: fermare Tomcat Jakarta → proxy e operazioni carrello/checkout 
 ## 4. Scenario end-to-end consigliato (checklist ordinata)
 
 1. Reset dati (sezione 5) e avvio stack.
-2. `GET /health/db` → `UP`.
-3. Catalogo: sfoglia categorie, ricerca, dettaglio prodotto.
-4. Aggiungi 2 prodotti al carrello da `index.html`.
-5. `carrello.html`: modifica quantità, verifica totali, rimuovi una riga.
-6. Checkout → conferma ordine con dettaglio corretto.
-7. `ordini.html`: verifica ordine presente; riaggiungi una riga al carrello.
-8. Admin Jakarta: crea un prodotto con immagine → visibile in `index.html`.
-9. Admin: disattiva un prodotto nel carrello → checkout bloccato `400` → riattiva → checkout OK.
-10. Admin: cambia prezzo di un prodotto nel carrello senza ricaricare `carrello.html` → checkout `409` → prova **Annulla** e **OK**.
-11. API negative: endpoint inesistenti (`404`), metodi non supportati (`405`), JSON malformato (`400`), catalogo spento (`503`).
-12. Test automatici di entrambi i moduli → tutti verdi.
+2. Catalogo: sfoglia categorie, ricerca, dettaglio prodotto.
+3. Aggiungi 2 prodotti al carrello da `index.html`.
+4. `carrello.html`: modifica quantità, verifica totali, rimuovi una riga.
+5. Checkout → conferma ordine con dettaglio corretto.
+6. `ordini.html`: verifica ordine presente; riaggiungi una riga al carrello.
+7. Admin Jakarta: crea un prodotto con immagine → visibile in `index.html`.
+8. Admin: disattiva un prodotto nel carrello → checkout bloccato `400` → riattiva → checkout OK.
+9. Admin: cambia prezzo di un prodotto nel carrello senza ricaricare `carrello.html` → checkout `409` → prova **Annulla** e **OK**.
+10. API negative: endpoint inesistenti (`404`), metodi non supportati (`405`), JSON malformato (`400`), catalogo spento (`503`).
+11. Test automatici di entrambi i moduli → tutti verdi.
 
 ---
 

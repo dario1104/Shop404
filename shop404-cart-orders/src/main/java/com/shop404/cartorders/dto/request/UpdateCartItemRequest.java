@@ -1,3 +1,3 @@
 package com.shop404.cartorders.dto.request;
 
-public record UpdateCartItemRequest(Integer quantity) { }
+public record UpdateCartItemRequest(Integer quantita) { }

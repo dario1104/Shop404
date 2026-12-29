@@ -191,7 +191,7 @@ function aggiornamentoCarrello(articolo, nuovaQuantita) {
     method: 'PUT',
     contentType: 'application/json',
     dataType: 'xml',
-    data: JSON.stringify({ quantity: nuovaQuantita })
+    data: JSON.stringify({ quantita: nuovaQuantita })
   }).fail(function (xhr) {
     var messaggio = $(xhr.responseXML).find('messaggio').first().text();
     mostraNotificaCarrello((messaggio ? messaggio + ' ' : '') + 'Il carrello è stato ricaricato.', true);

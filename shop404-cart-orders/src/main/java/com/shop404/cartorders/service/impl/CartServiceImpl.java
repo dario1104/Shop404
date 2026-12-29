@@ -45,16 +45,16 @@ public class CartServiceImpl implements CartService {
 
     @Transactional @Override
     public CartResponse addItem(AddCartItemRequest req) {
-        if (req == null || req.productId() == null || req.productId() < 1 || req.quantity() == null || req.quantity() < 1)
+        if (req == null || req.idProdotto() == null || req.idProdotto() < 1 || req.quantita() == null || req.quantita() < 1)
             throw new IllegalArgumentException("Prodotto e quantità positiva obbligatori");
-        CatalogProduct product = CatalogProductReader.read(catalog.getProductXml(req.productId()), req.productId());
+        CatalogProduct product = CatalogProductReader.read(catalog.getProductXml(req.idProdotto()), req.idProdotto());
         if (!product.available()) throw new IllegalArgumentException("Prodotto non disponibile: non è stato aggiunto al carrello");
         Cart cart = activeCart();
-        CartItem item = cart.getItems().stream().filter(i -> i.getProductId().equals(req.productId())).findFirst().orElse(null);
-        long requestedQuantity = item == null ? req.quantity() : (long) item.getQuantity() + req.quantity();
+        CartItem item = cart.getItems().stream().filter(i -> i.getProductId().equals(req.idProdotto())).findFirst().orElse(null);
+        long requestedQuantity = item == null ? req.quantita() : (long) item.getQuantity() + req.quantita();
         if (requestedQuantity > product.stockQuantity())
             throw new IllegalArgumentException("Quantità richiesta superiore alla disponibilità (" + product.stockQuantity() + " disponibili)");
-        if (item == null) cart.addItem(new CartItem(product.id(), product.name(), product.price(), product.image(), req.quantity()));
+        if (item == null) cart.addItem(new CartItem(product.id(), product.name(), product.price(), product.image(), req.quantita()));
         else {
             if (requestedQuantity > Integer.MAX_VALUE) throw new IllegalArgumentException("Quantità non valida");
             item.setQuantity((int) requestedQuantity);
@@ -64,17 +64,17 @@ public class CartServiceImpl implements CartService {
 
     @Transactional @Override
     public CartResponse updateItem(long productId, UpdateCartItemRequest req) {
-        if (req == null || req.quantity() == null || req.quantity() < 1)
+        if (req == null || req.quantita() == null || req.quantita() < 1)
             throw new IllegalArgumentException("La quantità deve essere almeno 1");
         CatalogProduct product = CatalogProductReader.read(catalog.getProductXml(productId), productId);
         if (!product.available()) throw new IllegalArgumentException("Prodotto non disponibile: quantità non aggiornata");
-        if (req.quantity() > product.stockQuantity())
+        if (req.quantita() > product.stockQuantity())
             throw new IllegalArgumentException("Quantità richiesta superiore alla disponibilità (" + product.stockQuantity() + " disponibili)");
         Cart cart = activeCart();
         CartItem item = cart.getItems().stream().filter(x -> x.getProductId() == productId).findFirst()
                 .orElseThrow(() -> new NotFoundException("Prodotto non presente nel carrello"));
         item.refreshSnapshot(product.name(), product.price(), product.image());
-        item.setQuantity(req.quantity());
+        item.setQuantity(req.quantita());
         return map(carts.save(cart));
     }
 

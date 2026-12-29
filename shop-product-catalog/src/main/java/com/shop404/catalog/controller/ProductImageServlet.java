@@ -1,13 +1,14 @@
 package com.shop404.catalog.controller;
 
-import com.shop404.catalog.util.ImageStorage;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -24,38 +25,45 @@ public class ProductImageServlet extends HttpServlet {
         }
         String name = path.substring(1);
 
-        if (UPLOADED_IMAGE.matcher(name).matches()) {
-            serveUploaded(name, response);
-        } else if (CATALOG_IMAGE.matcher(name).matches()) {
-            serveCatalogAsset(name, response);
+        if (UPLOADED_IMAGE.matcher(name).matches() || CATALOG_IMAGE.matcher(name).matches()) {
+            serveImage(name, response);
         } else {
             CategoriesXmlServlet.sendXmlError(response, 404, "Immagine non trovata");
         }
     }
 
-    private void serveUploaded(String name, HttpServletResponse response) throws IOException {
-        Path root = ImageStorage.uploadDirectory();
-        Path image = root.resolve(name).normalize();
-        if (!image.startsWith(root) || !Files.isRegularFile(image)) {
-            CategoriesXmlServlet.sendXmlError(response, 404, "Immagine non trovata");
-            return;
-        }
-        response.setContentType(contentType(name));
-        response.setHeader("X-Content-Type-Options", "nosniff");
-        response.setContentLengthLong(Files.size(image));
-        try (var input = Files.newInputStream(image); var output = response.getOutputStream()) { input.transferTo(output); }
-    }
-
-    private void serveCatalogAsset(String name, HttpServletResponse response) throws IOException {
-        try (var input = getServletContext().getResourceAsStream("/images/" + name)) {
+    private void serveImage(String name, HttpServletResponse response) throws IOException {
+        InputStream input;
+        long contentLength = -1;
+        if (UPLOADED_IMAGE.matcher(name).matches()) {
+            Path root = uploadDirectory();
+            Path image = root.resolve(name).normalize();
+            if (!image.startsWith(root) || !Files.isRegularFile(image)) {
+                CategoriesXmlServlet.sendXmlError(response, 404, "Immagine non trovata");
+                return;
+            }
+            contentLength = Files.size(image);
+            input = Files.newInputStream(image);
+        } else {
+            input = getServletContext().getResourceAsStream("/images/" + name);
             if (input == null) {
                 CategoriesXmlServlet.sendXmlError(response, 404, "Immagine non trovata");
                 return;
             }
-            response.setContentType(contentType(name));
-            response.setHeader("X-Content-Type-Options", "nosniff");
-            input.transferTo(response.getOutputStream());
         }
+
+        response.setContentType(contentType(name));
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        if (contentLength >= 0) response.setContentLengthLong(contentLength);
+        try (input; var output = response.getOutputStream()) {
+            input.transferTo(output);
+        }
+    }
+
+    private static Path uploadDirectory() {
+        String base = System.getProperty("catalina.base");
+        if (base == null || base.isBlank()) throw new IllegalStateException("Directory immagini non configurata");
+        return Paths.get(base, "shop404-product-images").toAbsolutePath().normalize();
     }
 
     private static String contentType(String name) {

@@ -41,15 +41,15 @@ public class CartController {
         return XmlResponses.ok(cartXmlService.toXml(cart));
     }
 
-    @PutMapping(value = "/items/{productId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<String> update(@PathVariable long productId, @RequestBody UpdateCartItemRequest body) {
-        CartResponse cart = cartService.updateItem(productId, body);
+    @PutMapping(value = "/items/{idProdotto}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_XML_VALUE)
+    public ResponseEntity<String> update(@PathVariable long idProdotto, @RequestBody UpdateCartItemRequest body) {
+        CartResponse cart = cartService.updateItem(idProdotto, body);
         return XmlResponses.ok(cartXmlService.toXml(cart));
     }
 
-    @DeleteMapping("/items/{productId}")
-    public ResponseEntity<Void> remove(@PathVariable long productId) {
-        cartService.removeItem(productId);
+    @DeleteMapping("/items/{idProdotto}")
+    public ResponseEntity<Void> remove(@PathVariable long idProdotto) {
+        cartService.removeItem(idProdotto);
         return ResponseEntity.noContent().build();
     }
 }

@@ -7,22 +7,20 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 import java.io.IOException;
 
-@WebServlet(urlPatterns = {"/api/products/random", "/api/products.xml"})
+@WebServlet("/api/products/random")
 public class ProductRandomXmlServlet extends HttpServlet {
     private ProductService productService;
     private ProductXmlService productXmlService;
     @Override public void init() { productService = new ProductServiceImpl(); productXmlService = new ProductXmlServiceImpl(); }
     @Override protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        String category = request.getParameter("categoria"); if (category == null) category = request.getParameter("category");
-        String requestedLimit = request.getParameter("limit"); int limit = 0;
+        String category = request.getParameter("categoria");
         try {
             if (category == null || category.isBlank()) { CategoriesXmlServlet.sendXmlError(response, 400, "Specificare la categoria"); return; }
-            if (requestedLimit != null) limit = Integer.parseInt(requestedLimit);
             String normalizedCategory = productService.normalizeCategory(category);
-            String xml = productXmlService.productsXml(normalizedCategory, productService.findRandomActiveProducts(normalizedCategory, limit));
+            String xml = productXmlService.productsXml(normalizedCategory, productService.findRandomActiveProducts(normalizedCategory));
             CategoriesXmlServlet.sendXml(response, xml);
         } catch (IllegalArgumentException e) {
-            CategoriesXmlServlet.sendXmlError(response, 400, "Categoria o limite non valido");
+            CategoriesXmlServlet.sendXmlError(response, 400, "Categoria non valida");
         } catch (CatalogException e) {
             getServletContext().log("Product feed request failed", e); CategoriesXmlServlet.sendXmlError(response, 503, "Catalogo temporaneamente non disponibile");
         }
