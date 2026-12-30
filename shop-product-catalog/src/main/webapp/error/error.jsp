@@ -9,7 +9,7 @@
     <main>
         <h1>Si è verificato un errore</h1>
         <p>La richiesta non è stata completata. Riprova più tardi.</p>
-        <a href="http://localhost:8080/">Torna al negozio</a>
+        <a href="${pageContext.request.contextPath}/admin/login">Vai al login admin</a>
     </main>
 </body>
 </html>

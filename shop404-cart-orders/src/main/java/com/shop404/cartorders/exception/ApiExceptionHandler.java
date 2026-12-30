@@ -38,6 +38,11 @@ public class ApiExceptionHandler {
                 .body(JaxbXmlCodec.marshal(new PriceChangeErrorXml(e)));
     }
 
+    @ExceptionHandler(StockConflictException.class)
+    ResponseEntity<String> stockConflict(StockConflictException e) {
+        return error(HttpStatus.CONFLICT, e.getMessage());
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<String> badRequest(IllegalArgumentException e) {
         return error(HttpStatus.BAD_REQUEST, e.getMessage() == null ? "Richiesta non valida" : e.getMessage());

@@ -12,7 +12,7 @@ public class ProductDao {
     private static final String FROM = " FROM products p JOIN categories c ON c.id=p.category_id ";
 
     public List<Product> findRandomActive(String category) throws SQLException {
-        String sql = "SELECT " + COLUMNS + FROM + "WHERE p.active=TRUE" + (category == null ? "" : " AND c.name=?") + " ORDER BY RAND() LIMIT 5";
+        String sql = "SELECT " + COLUMNS + FROM + "WHERE p.active=TRUE" + (category == null ? "" : " AND c.name=?") + " ORDER BY RAND()";
         List<Product> products = new ArrayList<>();
         try (Connection c = Database.getConnection(); PreparedStatement s = c.prepareStatement(sql)) {
             if (category != null) s.setString(1, category);

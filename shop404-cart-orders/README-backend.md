@@ -37,7 +37,7 @@ Carrello:
 - `POST /api/cart/items` con JSON `{"idProdotto": 2, "quantita": 1}`: aggiunge/incrementa il prodotto dopo averne letto il dettaglio dal catalogo via WebClient; restituisce il carrello XML. Prodotto inesistente/disattivato: `404`; dati non validi: `400`; catalogo non raggiungibile: `503`.
 - `PUT /api/cart/items/{idProdotto}` con JSON `{"quantita": 3}`: aggiorna la quantità (`>=1`); `404` se il prodotto non è nel carrello.
 - `DELETE /api/cart/items/{idProdotto}`: rimuove la riga (`204`); `404` se assente.
-- `POST /api/checkout`: ricontrolla via Jakarta la disponibilità e prenota in modo atomico le quantità di tutte le righe. Se un prodotto è disattivato, esaurito o ha stock insufficiente, il catalogo annulla l'intera prenotazione e Spring blocca il checkout con `400`, lasciando le righe nel carrello. Se un prezzo è cambiato rispetto all'ultimo aggiornamento del carrello, risponde `409` con `<codice>PREZZI_MODIFICATI</codice>`, `<totalePrecedente>`, `<totaleAttuale>` e `<variazione>` per prodotto: il frontend avvisa l'utente e chiede conferma, ritentando con `?accettaModifichePrezzo=true` se conferma. Se la prenotazione riesce, crea ordine e righe con snapshot di nome, prezzo unitario, immagine, quantità e subtotale, svuota il carrello, lo marca `CHECKED_OUT`, crea un nuovo carrello attivo e restituisce l'ordine XML.
+- `POST /api/checkout`: ricontrolla via Jakarta la disponibilità e prenota in modo atomico le quantità di tutte le righe. Se un prodotto è disattivato o esaurito il checkout è bloccato con `400`; se la prenotazione stock fallisce con `409`, Spring propaga `409`, lasciando le righe nel carrello. Se un prezzo è cambiato rispetto all'ultimo aggiornamento del carrello, risponde `409` con `<codice>PREZZI_MODIFICATI</codice>`, `<totalePrecedente>`, `<totaleAttuale>` e `<variazione>` per prodotto: il frontend avvisa l'utente e chiede conferma, ritentando con `?accettaModifichePrezzo=true` se conferma. Se la prenotazione riesce, crea ordine e righe con snapshot di nome, prezzo unitario, immagine, quantità e subtotale, svuota il carrello, lo marca `CHECKED_OUT`, crea un nuovo carrello attivo e restituisce l'ordine XML.
 
 Ordini:
 
@@ -56,6 +56,6 @@ Le API mantengono gli stessi nomi di elementi e attributi: JAXB serializza DTO X
 
 ## Build, test e avvio locale
 
-- Build e test: `.\mvnw.cmd clean package` (8 classi di test: 18 unitari Mockito/JAXB più `contextLoads` che richiede MySQL locale). Produce `target/shop404-cart-orders-0.0.1-SNAPSHOT.jar`.
+- Build e test: `.\mvnw.cmd clean package` (9 classi di test: 20 unitari Mockito/JAXB più `contextLoads` che richiede MySQL locale). Produce `target/shop404-cart-orders-0.0.1-SNAPSHOT.jar`.
 - Avvio locale: avvia MySQL e crea database/utenti; applica lo schema Jakarta; avvia Tomcat 11 per il WAR catalogo (:8081) e Spring Boot da `shop404-cart-orders` (:8080), ad esempio dalle run configuration di IntelliJ.
 - UI: `http://127.0.0.1:8080/` (catalogo, carrello, checkout, conferma, storico ordini); gli asset canonici sono inclusi in `src/main/resources/static`.

@@ -4,6 +4,7 @@ import com.shop404.cartorders.dto.request.StockReservation;
 import com.shop404.cartorders.dto.response.CatalogImage;
 import com.shop404.cartorders.exception.CatalogUnavailableException;
 import com.shop404.cartorders.exception.NotFoundException;
+import com.shop404.cartorders.exception.StockConflictException;
 import com.shop404.cartorders.service.ProductCatalogClient;
 import com.shop404.cartorders.xml.InventoryReservationXml;
 import com.shop404.cartorders.xml.JaxbXmlCodec;
@@ -105,7 +106,7 @@ public class ProductCatalogClientImpl implements ProductCatalogClient {
                     .bodyValue(xml)
                     .retrieve().toBodilessEntity().block(Duration.ofSeconds(8));
         } catch (WebClientResponseException e) {
-            if (e.getStatusCode().value() == 409) throw new IllegalArgumentException(conflictMessage);
+            if (e.getStatusCode().value() == 409) throw new StockConflictException(conflictMessage);
             throw new CatalogUnavailableException("Impossibile aggiornare il magazzino", e);
         } catch (RuntimeException e) {
             if (e instanceof IllegalArgumentException) throw e;

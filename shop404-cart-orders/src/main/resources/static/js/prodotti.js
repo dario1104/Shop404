@@ -325,7 +325,11 @@ function creaCard(prodotto) {
   ).appendTo(corpo);
   $('<p>').addClass('card-descrizione').text(prodotto.descrizione).appendTo(corpo);
   $('<p>').addClass('card-prezzo').text(formattaPrezzo(prodotto.prezzo)).appendTo(corpo);
-  $('<p>').addClass('card-disponibilita').text(prodotto.disponibilita).appendTo(corpo);
+  $('<p>')
+    .addClass('card-disponibilita')
+    .toggleClass('esaurito', prodotto.disponibilita === 'Esaurito')
+    .text(prodotto.disponibilita)
+    .appendTo(corpo);
 
   $('<button>')
     .attr('type', 'button')
@@ -372,7 +376,11 @@ function apriModale(prodotto) {
   $('<p>').addClass('modale-marca').text(prodotto.marca).appendTo(contenuto);
   $('<p>').addClass('modale-prezzo').text(formattaPrezzo(prodotto.prezzo)).appendTo(contenuto);
   $('<p>').addClass('modale-descrizione').text(prodotto.descrizioneEstesa || prodotto.descrizione).appendTo(contenuto);
-  $('<p>').addClass('modale-disponibilita').text('Disponibilità: ' + prodotto.disponibilita).appendTo(contenuto);
+  $('<p>')
+    .addClass('modale-disponibilita')
+    .toggleClass('esaurito', prodotto.disponibilita === 'Esaurito')
+    .text('Disponibilità: ' + prodotto.disponibilita)
+    .appendTo(contenuto);
 
   $('<button>')
     .attr('type', 'button')
@@ -417,9 +425,9 @@ function aggiungiAlCarrello(prodotto, pulsante) {
     if (prodottoNonDisponibile) {
       prodotto.disponibilita = 'Esaurito';
       var card = pulsante ? pulsante.closest('.card-corpo') : $();
-      card.find('.card-disponibilita').text('Esaurito');
+      card.find('.card-disponibilita').addClass('esaurito').text('Esaurito');
       card.find('.pulsante-aggiungi-carrello').prop('disabled', true);
-      $('#contenuto-modale .modale-disponibilita').text('Disponibilità: Esaurito');
+      $('#contenuto-modale .modale-disponibilita').addClass('esaurito').text('Disponibilità: Esaurito');
       $('#contenuto-modale .pulsante-aggiungi-carrello').prop('disabled', true);
       messaggio = 'Prodotto non più disponibile: non è stato aggiunto al carrello.';
     }

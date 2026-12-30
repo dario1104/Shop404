@@ -479,6 +479,11 @@ body.categorie-aperta { overflow: hidden; }
   color: var(--petrolio-tenue);
 }
 
+.card-disponibilita.esaurito,
+.modale-disponibilita.esaurito {
+  color: var(--errore);
+}
+
 .card-azioni {
   display: flex;
   height: 60px;

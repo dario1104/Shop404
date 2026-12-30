@@ -194,7 +194,14 @@ function aggiornamentoCarrello(articolo, nuovaQuantita) {
     data: JSON.stringify({ quantita: nuovaQuantita })
   }).fail(function (xhr) {
     var messaggio = $(xhr.responseXML).find('messaggio').first().text();
-    mostraNotificaCarrello((messaggio ? messaggio + ' ' : '') + 'Il carrello è stato ricaricato.', true);
+    var prodottoNonDisponibile = (xhr.status === 400 || xhr.status === 404)
+      && /non disponibile|esaurit|non trovato|quantità insufficiente/i.test(messaggio);
+    if (prodottoNonDisponibile) {
+      articolo.disponibile = false;
+      caricaCarrello();
+      return;
+    }
+    mostraNotificaCarrello(messaggio || 'Impossibile aggiornare la quantità.', true);
     caricaCarrello();
   });
 }

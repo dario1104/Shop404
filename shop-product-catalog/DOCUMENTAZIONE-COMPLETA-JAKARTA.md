@@ -608,7 +608,7 @@ public class ProductDao {
     private static final String FROM = " FROM products p JOIN categories c ON c.id=p.category_id ";
 
     public List<Product> findRandomActive(String category) throws SQLException {
-        String sql = "SELECT " + COLUMNS + FROM + "WHERE p.active=TRUE" + (category == null ? "" : " AND c.name=?") + " ORDER BY RAND() LIMIT 5";
+        String sql = "SELECT " + COLUMNS + FROM + "WHERE p.active=TRUE" + (category == null ? "" : " AND c.name=?") + " ORDER BY RAND()";
         List<Product> products = new ArrayList<>();
         try (Connection c = Database.getConnection(); PreparedStatement s = c.prepareStatement(sql)) {
             if (category != null) s.setString(1, category);
@@ -731,7 +731,7 @@ public class ProductDao {
 }
 ```
 
-**Spiegazione:** findRandomActive (SQL RAND() con LIMIT 5), findActiveById/findAll/findById, insert/update, reserveStock (transazione con stock_quantity>=?), releaseStock, bind/map.
+**Spiegazione:** findRandomActive (SQL RAND() senza limite massimo), findActiveById/findAll/findById, insert/update, reserveStock (transazione con stock_quantity>=?), releaseStock, bind/map. Il seed iniziale fornisce 5 prodotti per categoria: 5 è il minimo previsto all'avvio, non un massimo del feed; dopo le modifiche admin il feed può contenere anche meno di 5 elementi.
 
 ### `CategoryDao.java`
 
@@ -2017,7 +2017,7 @@ public class CatalogException extends RuntimeException {
     <main>
         <h1>Si è verificato un errore</h1>
         <p>La richiesta non è stata completata. Riprova più tardi.</p>
-        <a href="http://localhost:8080/">Torna al negozio</a>
+        <a href="${pageContext.request.contextPath}/admin/login">Vai al login admin</a>
     </main>
 </body>
 </html>

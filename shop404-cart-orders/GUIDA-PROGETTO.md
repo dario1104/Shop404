@@ -64,7 +64,7 @@ Il driver JDBC MySQL viene fornito da Tomcat nell'ambiente previsto. Il file di 
 
 ### Verifiche svolte
 
-Nella verifica finale del progetto sono risultati verdi i test Maven dei due moduli (Spring: 18 test unitari verdi al 2026-12-27 più `contextLoads` con MySQL locale; catalogo: `7/7` verdi al 2026-12-27). Sono inoltre stati provati i flussi API del carrello, checkout e storico, il catalogo e il gateway per prodotti/categorie, operazioni amministrative CRUD, upload e caricamento diretto delle immagini, blocco checkout su prodotto disattivato e successiva riattivazione; i flussi XML pertinenti sono stati validati con i relativi XSD. I servizi sono stati verificati raggiungibili su Spring `8080` e Jakarta `8081`.
+Nella verifica finale del progetto sono risultati verdi i test Maven dei due moduli (Spring: 21 test verdi; catalogo: 14 test verdi). Sono inoltre stati provati i flussi API del carrello, checkout e storico, il catalogo e il gateway per prodotti/categorie, operazioni amministrative CRUD, upload e caricamento diretto delle immagini, blocco checkout su prodotto disattivato e successiva riattivazione; i flussi XML pertinenti sono stati validati con i relativi XSD. I servizi sono stati verificati raggiungibili su Spring `8080` e Jakarta `8081`.
 
 Queste prove sono state API/HTTP e statiche: **non** equivalgono a una sessione di test automatizzata con click reali su ogni browser e dispositivo.
 
@@ -78,7 +78,7 @@ Queste prove sono state API/HTTP e statiche: **non** equivalgono a una sessione 
 4. Le Servlet Jakarta interrogano il proprio database con DAO JDBC e serializzano le risposte XML tramite JAXB.
 5. Spring restituisce al browser l'XML del catalogo. Il JavaScript crea le card, filtra/ordina localmente, mostra i dettagli e permette di aggiungere un articolo.
 
-Il dettaglio pubblico di un prodotto attivo può riportare `Esaurito` se lo stock è zero. I prodotti disattivati (`active=false`) non sono pubblici. Nella selezione casuale sono inclusi solo prodotti attivi con stock positivo.
+Il dettaglio pubblico di un prodotto attivo può riportare `Esaurito` se lo stock è zero. I prodotti disattivati (`active=false`) non sono pubblici. Nella selezione casuale sono inclusi tutti i prodotti attivi, inclusi quelli con stock zero come Esaurito, senza un limite massimo di 5. Il seed iniziale contiene 5 prodotti per categoria: 5 è il minimo previsto all'avvio, non un massimo del feed. Admin può disattivare o cambiare la categoria dei prodotti senza vincoli sul numero di record, e il feed può quindi contenere meno di 5 elementi.
 
 ### 3.2 Carrello e disponibilità
 
@@ -132,7 +132,7 @@ Le API di business restituiscono XML (`application/xml`), inclusi gli errori gen
 | `GET /api/catalog/products/random?categoria=...` | Proxy prodotti casuali | XML |
 | `GET /api/catalog/products/{idProdotto}` | Proxy dettaglio prodotto | XML |
 
-Errori applicativi comuni: `400` per dati non validi o checkout bloccato; `404` per una risorsa inesistente; `405` per metodo non supportato; `415`/`406` per media type non supportato/non accettabile; `503` quando il catalogo non è raggiungibile; `500` per errori interni non previsti; `409` quando i prezzi sono cambiati e serve la conferma dell'utente (XML `<errore>` con `<codice>PREZZI_MODIFICATI</codice>`, `<totalePrecedente>`, `<totaleAttuale>` e `<variazione>` per prodotto). Le risposte XML di errore hanno forma `<errore><messaggio>...</messaggio></errore>`.
+Errori applicativi comuni: `400` per dati non validi o prodotti non disponibili; `404` per una risorsa inesistente; `405` per metodo non supportato; `415`/`406` per media type non supportato/non accettabile; `503` quando il catalogo non è raggiungibile; `500` per errori interni non previsti; `409` per conflitto di stock o quando i prezzi sono cambiati e serve la conferma dell'utente (XML `<errore>` con `<codice>PREZZI_MODIFICATI</codice>`, `<totalePrecedente>`, `<totaleAttuale>` e `<variazione>` per prodotto). Le risposte XML di errore hanno forma `<errore><messaggio>...</messaggio></errore>`.
 
 ### Jakarta EE (porta 8081)
 

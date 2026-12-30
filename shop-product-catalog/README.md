@@ -24,7 +24,7 @@ Il WAR non contiene `META-INF/context.xml`: il datasource `jdbc/shop404Catalog` 
 Tutte le risposte delle API sono `application/xml; charset=UTF-8`. Gli errori hanno formato uniforme `<?xml version="1.0" encoding="UTF-8"?><errore><messaggio>...</messaggio></errore>`.
 
 - `GET /api/categories`: categorie disponibili.
-- `GET /api/products/random?categoria=elettronica`: prodotti attivi con stock positivo della categoria, in ordine casuale, con un massimo di 5 prodotti. `categoria` è obbligatoria e non sensibile al maiuscolo. `400` per categoria non valida, `503` per database non disponibile.
+- `GET /api/products/random?categoria=elettronica`: restituisce in ordine casuale tutti i prodotti attivi della categoria, inclusi quelli con stock zero come Esaurito. Il seed iniziale contiene 5 prodotti per categoria: 5 è il minimo previsto all'avvio, non un massimo del feed. Admin può disattivare o cambiare la categoria dei prodotti senza vincoli sul numero di record, quindi il feed può contenere anche meno di 5 elementi. `categoria` è obbligatoria e non sensibile al maiuscolo. `400` per categoria non valida, `503` per database non disponibile.
 - `GET /api/products/{id}`: dettaglio di un prodotto attivo. I prodotti attivi con stock zero sono restituiti con `<disponibilita>Esaurito</disponibilita>`; i prodotti disattivati o inesistenti restituiscono `404`, gli id non numerici `400`.
 - `POST /api/inventory/reservations`: API interna del checkout (`application/xml`) con body `<prenotazione><elemento><idProdotto>12</idProdotto><quantita>2</quantita></elemento></prenotazione>`. Scala in un'unica transazione tutte le quantità solo se ogni prodotto è attivo e ha stock sufficiente; altrimenti annulla tutte le modifiche e risponde `409`.
 - `GET /images/{filename}`: immagini seed/UI incluse in `src/main/webapp/images/` e immagini caricate dagli admin; i file assenti o i nomi non validi restituiscono `404` XML.
@@ -42,8 +42,8 @@ Le immagini iniziali del catalogo sono incluse nel WAR in `src/main/webapp/image
 
 ## Build, test e avvio locale
 
-- Build e test: `.\mvnw.cmd clean package` (JUnit 5, 7 test in 3 classi). Produce `target/shop404-product-catalog.war`.
+- Build e test: `.\mvnw.cmd clean package` (JUnit 5, 14 test in 5 classi). Produce `target/shop404-product-catalog.war`.
 - Deploy: copiare il WAR in Tomcat 11 come `shop404-product-catalog.war` con il context XML esterno indicato sopra.
 - Avvio locale: avvia MySQL e crea database/utenti; applica `src/main/resources/sql/schema.sql` e `src/main/resources/sql/seed.sql`; avvia Tomcat con il WAR (credenziali JNDI in `src/main/webapp/META-INF/context.xml`) e Spring Boot dalla cartella `shop404-cart-orders` (main class `Shop404CartOrdersApplication`), ad esempio dalle run configuration di IntelliJ.
 
-Con lo stack locale attivo: UI Shop404 e API Spring su `http://127.0.0.1:8080/`; API catalogo e admin sono sotto `http://127.0.0.1:8081/shop404-product-catalog/` (per esempio `/api/categories` e `/admin/login`). Non c'è una pagina home pubblica custom alla radice del servizio Jakarta: la root del context non è una route applicativa e risponde 404.
+Con lo stack locale attivo: UI Shop404 e API Spring su `http://127.0.0.1:8080/`; API catalogo e admin sono sotto `http://127.0.0.1:8081/shop404-product-catalog/` (per esempio `/api/categories` e `/admin/login`). La radice del context Jakarta reindirizza a `/admin/login`, senza rimandare alla UI pubblica.

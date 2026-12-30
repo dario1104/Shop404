@@ -92,7 +92,7 @@
                             <label for="stockQuantity">Quantità disponibile <span class="required-mark">*</span></label>
                             <input id="stockQuantity" name="stockQuantity" type="number" min="0" step="1" required
                                    value="<c:out value='${product.stockQuantity}'/>">
-                            <span class="field-help">Con quantità 0 il prodotto risulta esaurito e non appare nel catalogo pubblico.</span>
+                            <span class="field-help">Con quantità 0 il prodotto resta visibile come Esaurito e non è acquistabile.</span>
                         </div>
                     </div>
                 </section>
